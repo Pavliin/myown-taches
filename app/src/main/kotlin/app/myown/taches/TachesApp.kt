@@ -1,0 +1,59 @@
+package app.myown.taches
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import app.myown.core.android.auth.AccountStore
+import app.myown.core.android.ui.UiPrefs
+import app.myown.core.android.util.ReminderHost
+import app.myown.core.android.util.Reminders
+import app.myown.taches.data.TaskDb
+import app.myown.taches.data.TaskRepository
+import app.myown.taches.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+class TachesApp : Application(), ReminderHost {
+    val userAgent by lazy { "MyOwn Tâches/${BuildConfig.VERSION_NAME} (Android)" }
+    val store by lazy { AccountStore(this, userAgent) }
+    val uiPrefs by lazy { UiPrefs(this) }
+    val prefs by lazy { TaskPrefs(this) }
+    val db by lazy { TaskDb.create(this) }
+    val repository by lazy { TaskRepository(this, db, store) }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        Reminders.ensureChannel(this, "Rappels de tâches")
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (store.current.value != null) repository.requestSync()
+            }
+        })
+        if (store.current.value != null) repository.schedulePeriodic()
+    }
+
+    override fun rescheduleReminders() { scope.launch { repository.scheduleReminders() } }
+    override val notificationIcon: Int get() = R.drawable.ic_notification
+    override fun launchIntent(context: Context, deepLink: String?): Intent =
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TASK, deepLink)
+}
+
+/** Réglages propres à l'appli Tâches. */
+class TaskPrefs(context: Context) {
+    private val p = context.getSharedPreferences("taches", Context.MODE_PRIVATE)
+    val defaultList = MutableStateFlow(p.getString("defaultList", null))
+    /** Horizon des échéances dans « Aujourd'hui », en jours (null = toutes). */
+    val horizon = MutableStateFlow(p.getInt("horizon", 14).takeIf { it > 0 })
+    val showDone = MutableStateFlow(p.getBoolean("showDone", true))
+
+    fun setDefaultList(url: String?) { p.edit().putString("defaultList", url).apply(); defaultList.value = url }
+    fun setHorizon(days: Int?) { p.edit().putInt("horizon", days ?: 0).apply(); horizon.value = days }
+    fun setShowDone(b: Boolean) { p.edit().putBoolean("showDone", b).apply(); showDone.value = b }
+}
