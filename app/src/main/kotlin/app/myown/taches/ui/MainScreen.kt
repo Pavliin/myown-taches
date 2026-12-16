@@ -119,7 +119,7 @@ private fun View.title(lists: List<app.myown.taches.data.TaskList>) = when (this
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?) -> Unit, onSettings: () -> Unit) {
+fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text: String?) -> Unit, onSettings: () -> Unit) {
     val view by vm.view.collectAsState()
     val lists by vm.lists.collectAsState()
     val screen by vm.screen.collectAsState()
@@ -244,7 +244,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?) -> U
                                     depth = if (section.kind == SectionKind.LIST || section.kind == SectionKind.NODATE) TaskViews.depth(row, byUid) else 0,
                                     subtaskCount = kids?.let { k -> k.count { it.completed } to k.size },
                                     onToggle = { vm.toggle(row) },
-                                    onOpen = { onOpen(row.href, row.listUrl) },
+                                    onOpen = { onOpen(row.href, row.listUrl, null) },
                                     onDelete = { vm.delete(row) },
                                 )
                             }
@@ -261,7 +261,8 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?) -> U
             initialList = vm.targetList(),
             onDismiss = { quickAdd = false },
             onAdd = { text, list, parsed -> vm.quickAdd(text, list, parsed) },
-            onDetails = { list -> quickAdd = false; onOpen(null, list) },
+            onDetails = { list, text -> quickAdd = false; onOpen(null, list, text) },
+            onNewList = { n, c, done -> vm.createList(n, c, done) },
         )
     }
     if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c -> vm.createList(n, c) })
@@ -302,12 +303,14 @@ fun QuickAddSheet(
     initialList: String?,
     onDismiss: () -> Unit,
     onAdd: (String, String, QuickAdd.Result) -> Unit,
-    onDetails: (String?) -> Unit,
+    onDetails: (String?, String) -> Unit,
+    onNewList: (name: String, color: String, onCreated: (String) -> Unit) -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var text by rememberSaveable { mutableStateOf("") }
     var listUrl by rememberSaveable { mutableStateOf(initialList) }
     var pickList by remember { mutableStateOf(false) }
+    var newList by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val parsed = remember(text) { QuickAdd.parse(text) }
     val list = lists.firstOrNull { it.url == listUrl } ?: lists.firstOrNull()
@@ -350,7 +353,7 @@ fun QuickAddSheet(
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (list != null) AssistChip(onClick = { pickList = true }, label = { Text(list.name) }, leadingIcon = { ColorDot(parseColor(list.color, MaterialTheme.colorScheme.primary)) })
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onDetails(list?.url) }) { Text("Plus d'options") }
+                TextButton(onClick = { onDetails(list?.url, text) }) { Text("Plus d'options") }
             }
             Text(
                 "Astuces : « demain », « lundi 9h », « avant vendredi » (échéance), « chaque semaine », « !! » (priorité), « #étiquette ».",
@@ -373,10 +376,16 @@ fun QuickAddSheet(
                             Text(l.name)
                         }
                     }
+                    Row(Modifier.fillMaxWidth().clickable { pickList = false; newList = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Nouvelle liste…", color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             },
         )
     }
+    if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c -> onNewList(n, c) { url -> listUrl = url } })
 }
 
 @OptIn(ExperimentalLayoutApi::class)

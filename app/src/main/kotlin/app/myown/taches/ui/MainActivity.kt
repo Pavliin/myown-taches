@@ -92,24 +92,26 @@ private fun AppNav(app: TachesApp, pendingTask: androidx.compose.runtime.Mutable
             LaunchedEffect(Unit) { vm.refreshDay() }
             MainScreen(
                 vm,
-                onOpen = { href, list ->
-                    nav.navigate("edit?href=${href?.let(::enc) ?: ""}&list=${list?.let(::enc) ?: ""}")
+                onOpen = { href, list, text ->
+                    nav.navigate("edit?href=${href?.let(::enc) ?: ""}&list=${list?.let(::enc) ?: ""}&text=${text?.let(::enc) ?: ""}")
                 },
                 onSettings = { nav.navigate("settings") },
             )
         }
         composable(
-            "edit?href={href}&list={list}&parent={parent}",
+            "edit?href={href}&list={list}&parent={parent}&text={text}",
             arguments = listOf(
                 navArgument("href") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("list") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("parent") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("text") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { e ->
             val href = e.arguments?.getString("href")?.ifEmpty { null }
             val list = e.arguments?.getString("list")?.ifEmpty { null } ?: vm.targetList()
             EditScreen(
                 app, href, list, e.arguments?.getString("parent")?.ifEmpty { null },
+                initialText = e.arguments?.getString("text")?.ifBlank { null },
                 onClose = { nav.popBackStack() },
                 onOpenTask = { nav.navigate("edit?href=${enc(it)}") },
             )

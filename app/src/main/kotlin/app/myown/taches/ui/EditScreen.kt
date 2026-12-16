@@ -149,7 +149,7 @@ private fun draftOf(t: ICalComponent?, row: TaskRow?, defaultList: String?, zone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: String?, onClose: () -> Unit, onOpenTask: (String) -> Unit) {
+fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: String?, initialText: String? = null, onClose: () -> Unit, onOpenTask: (String) -> Unit) {
     val repo = app.repository
     val zone = remember { ZoneId.systemDefault() }
     val scope = rememberCoroutineScope()
@@ -168,7 +168,9 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             val d = draftOf(r?.component(), r, initialList, zone)
             initial = d; draft = d
         } else {
-            initial = Draft(listUrl = initialList, parentUid = parentUid); draft = initial
+            initial = Draft(listUrl = initialList, parentUid = parentUid)
+            // Venu de la saisie rapide (« Plus d'options ») : on garde ce qui était déjà tapé.
+            draft = initialText?.let { draftFromQuickAdd(QuickAdd.parse(it), initial) } ?: initial
         }
         loaded = true
     }
@@ -209,6 +211,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
     var pick by remember { mutableStateOf<String?>(null) }
     var recurrence by remember { mutableStateOf(false) }
     var listMenu by remember { mutableStateOf(false) }
+    var newList by remember { mutableStateOf(false) }
     var reminderMenu by remember { mutableStateOf(false) }
     var priorityMenu by remember { mutableStateOf(false) }
     var newTag by remember { mutableStateOf("") }
@@ -220,6 +223,12 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             navigationIcon = { IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Enregistrer et revenir") } },
             actions = {
                 if (row != null && !readOnly) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Supprimer") }
+                // Bouton explicite : le retour enregistre aussi, mais ce n'est pas évident.
+                if (!readOnly && (row == null || draft != initial)) {
+                    TextButton(onClick = ::close, enabled = draft.title.isNotBlank() && draft.listUrl != null) {
+                        Text(if (row == null) "Ajouter" else "Enregistrer")
+                    }
+                }
             },
         )
     }) { pad ->
@@ -251,6 +260,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                     lists.filter { it.writable }.forEach { l ->
                         DropdownMenuItem(text = { Text(l.name) }, leadingIcon = { ColorDot(parseColor(l.color, MaterialTheme.colorScheme.primary)) }, onClick = { draft = draft.copy(listUrl = l.url); listMenu = false })
                     }
+                    DropdownMenuItem(text = { Text("Nouvelle liste…") }, leadingIcon = { Icon(Icons.Outlined.Add, null) }, onClick = { listMenu = false; newList = true })
                 }
             }
             HorizontalDivider()
@@ -415,6 +425,12 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
         "dueTime" -> TimePickerModal(draft.dueTime, { pick = null }) { draft = draft.copy(dueTime = it) }
     }
     if (recurrence) RecurrenceDialog(draft.rule, draft.start ?: draft.due ?: LocalDate.now(), { recurrence = false }) { draft = draft.copy(rule = it) }
+    if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c ->
+        scope.launch {
+            try { repo.createList(n, c)?.let { url -> draft = draft.copy(listUrl = url) } }
+            catch (e: Exception) { android.widget.Toast.makeText(app, "Liste non créée : ${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+        }
+    })
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -424,6 +440,17 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
         )
     }
+}
+
+private fun draftFromQuickAdd(p: QuickAdd.Result, base: Draft): Draft {
+    val d = p.date
+    return base.copy(
+        title = p.title,
+        timing = when { d == null -> TaskTiming.NONE; p.kind == QuickAdd.Kind.DEADLINE -> TaskTiming.DEADLINE; else -> TaskTiming.DATE },
+        start = d.takeIf { p.kind == QuickAdd.Kind.DATE }, startTime = p.time.takeIf { p.kind == QuickAdd.Kind.DATE },
+        due = d.takeIf { p.kind == QuickAdd.Kind.DEADLINE }, dueTime = p.time.takeIf { p.kind == QuickAdd.Kind.DEADLINE },
+        rule = p.rrule.takeIf { d != null }, priority = p.priority, tags = p.tags,
+    )
 }
 
 private fun applyTiming(t: ICalComponent, d: Draft, zone: ZoneId) {

@@ -106,9 +106,10 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
         }
     }
 
-    fun createList(name: String, color: String) = viewModelScope.launch {
+    /** Crée la liste ; par défaut on l'ouvre, sinon [onCreated] reçoit son adresse (choix de liste d'une tâche). */
+    fun createList(name: String, color: String, onCreated: ((String) -> Unit)? = null) = viewModelScope.launch {
         try {
-            repo.createList(name, color)?.let { view.value = View.List(it) }
+            repo.createList(name, color)?.let { url -> if (onCreated != null) onCreated(url) else view.value = View.List(url) }
         } catch (e: Exception) {
             messages.tryEmit(UiMessage.Error(describe(e)))
         }
