@@ -159,14 +159,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
 
     // ------------------------------------------------------------ Synchronisation
 
-    fun requestSync() {
-        val req = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("sync-now", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
-    }
+    fun requestSync() = app.myown.core.android.util.SyncNow.request(context, SyncWorker::class.java, 30)
 
     fun schedulePeriodic() {
         val req = PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES)
@@ -190,6 +183,8 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
             }
             (local.keys - remote.map { it.url }.toSet()).forEach { gone -> dao.deleteTasksOf(gone); dao.deleteList(gone) }
 
+            // Des tâches partent vers Nextcloud : l'Agenda sera prévenu après la synchro.
+            val sentTasks = dao.pending().isNotEmpty()
             push(cal)
 
             for (list in dao.lists()) {
@@ -211,8 +206,10 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
             }
             scheduleReminders()
             _state.value = SyncState.Idle
+            if (sentTasks) app.myown.core.android.util.SyncNudge.send(context, app.myown.core.android.util.SyncNudge.AGENDA)
             return true
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             _state.value = SyncState.Failed(app.myown.core.android.auth.describe(e))
             if (e is DavException && e.code == 401) throw e
             return false
