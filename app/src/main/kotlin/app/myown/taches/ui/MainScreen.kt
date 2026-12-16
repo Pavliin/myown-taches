@@ -323,7 +323,8 @@ fun QuickAddSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    // Entrée (clavier physique) valide aussi : une tâche tient sur une ligne.
+                    onValueChange = { if (it.contains('\n')) { text = it.replace("\n", " ").trim(); submit() } else text = it },
                     placeholder = { Text("Ex. : Appeler Paul demain 14h") },
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
