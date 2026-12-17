@@ -1,0 +1,1 @@
+Tâches pour Nextcloud et tout serveur CalDAV, avec saisie rapide en français.

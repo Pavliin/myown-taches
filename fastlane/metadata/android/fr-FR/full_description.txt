@@ -1,0 +1,24 @@
+Une appli de tâches Android qui parle directement à votre serveur : Nextcloud (listes de l'appli Tasks) ou tout autre serveur CalDAV qui gère les tâches (Radicale, Baïkal, SOGo, Fastmail…). Pas de compte chez nous, pas de serveur intermédiaire, pas de publicité, pas de pistage.
+
+<b>Aujourd'hui, et rien de plus</b>
+• La vue Aujourd'hui rassemble les tâches du jour, celles en retard et les échéances proches.
+• « Le jour » : à faire ce jour-là. « Avant le » : à faire n'importe quand d'ici là, visible quand l'échéance approche (horizon réglable).
+
+<b>Saisie rapide en français</b>
+• « Appeler le garage demain 9h », « Rapport avant vendredi !! », « Sortir les poubelles chaque mardi #maison » : la date, l'heure, la priorité, la récurrence et l'étiquette sont reconnues.
+
+<b>Tout ce qu'il faut</b>
+• Listes (création depuis l'appli), sous-tâches, priorités, étiquettes.
+• Récurrences, y compris « à partir de la réalisation ».
+• Rappels, avec un bouton « Terminée » directement dans la notification.
+• Glisser pour terminer ou supprimer, avec annulation.
+
+<b>Fiable</b>
+• Fonctionne hors ligne : tout est enregistré sur le téléphone, puis synchronisé.
+• Une modification faite ailleurs entre-temps est fusionnée, pas écrasée.
+• Va de pair avec l'appli Agenda MyOwn.
+
+<b>Connexion</b>
+Avec Nextcloud, la connexion se fait dans le navigateur (SSO compris) : l'appli ne voit jamais votre mot de passe. Avec un autre serveur CalDAV : identifiant et mot de passe, gardés chiffrés sur le téléphone.
+
+Logiciel libre (AGPL-3.0), conçu dans le cadre de MyOwn, un cloud personnel auto-hébergé pour la famille et les amis. Code source : https://github.com/Pavliin/myown-taches
