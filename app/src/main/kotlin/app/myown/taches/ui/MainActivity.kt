@@ -37,6 +37,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.myown.core.android.auth.LoginScreen
 import app.myown.core.android.ui.MyOwnTheme
+import app.myown.core.android.ui.ExactAlarmSetting
 import app.myown.core.android.ui.SectionHeader
 import app.myown.core.android.ui.SettingsScreen
 import app.myown.taches.BuildConfig
@@ -135,6 +136,7 @@ private fun TaskSettings(app: TachesApp, vm: MainViewModel) {
     var listMenu by remember { mutableStateOf(false) }
     var horizonMenu by remember { mutableStateOf(false) }
     SectionHeader("Tâches")
+    ExactAlarmSetting()
     Box {
         ListItem(
             headlineContent = { Text("Liste par défaut") },

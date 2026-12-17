@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Signal « tâches modifiées » entre Agenda et Tâches, réservé aux applis signées avec la même clé. -->
     <permission
         android:name="app.myown.permission.SYNC_NUDGE"
         android:protectionLevel="signature" />
     <uses-permission android:name="app.myown.permission.SYNC_NUDGE" />
-    <!-- Rappels à l'heure exacte (autorisé pour les applis agenda/rappels). -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Rappels à l'heure exacte : autorisation « Alarmes et rappels » accordée par la personne (Réglages).
+         USE_EXACT_ALARM, accordée d'office, est réservée par Google Play aux réveils et agendas. Sans
+         l'autorisation, les rappels passent par une alarme inexacte (Reminders.canExact). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <queries>
         <package android:name="app.myown.agenda" />
@@ -17,6 +19,7 @@
         android:name=".TachesApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:ignore="DataExtractionRules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Tâches"
