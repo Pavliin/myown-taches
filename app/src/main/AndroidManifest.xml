@@ -34,6 +34,9 @@
             </intent-filter>
         </activity>
         <receiver
+            android:name=".ReminderActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".SyncNudgeReceiver"
             android:exported="true"
             android:permission="app.myown.permission.SYNC_NUDGE">

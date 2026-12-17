@@ -115,6 +115,13 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         return Undo(row, created?.href)
     }
 
+    /** « Terminée » depuis une notification : coche la tâche (si elle ne l'est pas déjà) et retire ses autres rappels. */
+    suspend fun completeFromReminder(href: String) {
+        val row = dao.task(href) ?: return
+        if (!row.completed) toggle(row)
+        scheduleReminders()
+    }
+
     data class Undo(val previous: TaskRow, val createdHref: String?)
 
     suspend fun undo(u: Undo) {

@@ -1,8 +1,11 @@
 package app.myown.taches
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.core.app.NotificationCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -43,6 +46,17 @@ class TachesApp : Application(), ReminderHost {
     override val notificationIcon: Int get() = R.drawable.ic_notification
     override fun launchIntent(context: Context, deepLink: String?): Intent =
         Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TASK, deepLink)
+
+    override fun reminderActions(context: Context, id: String, deepLink: String?): List<NotificationCompat.Action> {
+        val href = deepLink ?: return emptyList()
+        val i = Intent(context, ReminderActionReceiver::class.java)
+            .setAction(ReminderActionReceiver.ACTION_DONE)
+            .setData(Uri.parse("myown-reminder-done://$id"))
+            .putExtra(ReminderActionReceiver.EXTRA_HREF, href)
+            .putExtra(ReminderActionReceiver.EXTRA_ID, id)
+        val pi = PendingIntent.getBroadcast(context, id.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return listOf(NotificationCompat.Action.Builder(0, "Terminée", pi).build())
+    }
 }
 
 /** Réglages propres à l'appli Tâches. */
