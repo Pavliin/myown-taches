@@ -5,6 +5,8 @@ La section « Non publié » sert de notes de version : `scripts/release.sh` la 
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-17
+
 Première version publique.
 
 - Vue Aujourd'hui, tâches datées ou à échéance, saisie rapide en français (« demain 9h », « avant vendredi »).

@@ -1,0 +1,6 @@
+Première version publique.
+
+- Vue Aujourd'hui, tâches datées ou à échéance, saisie rapide en français (« demain 9h », « avant vendredi »).
+- Nextcloud (listes de Tasks) ou tout serveur CalDAV.
+- Récurrences, sous-tâches, rappels avec bouton « Terminée » dans la notification.
+- Fonctionne hors ligne, fusion des modifications concurrentes.
