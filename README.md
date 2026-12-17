@@ -1,5 +1,7 @@
 # Tâches (MyOwn)
 
+[![CI](https://github.com/Pavliin/myown-taches/actions/workflows/ci.yml/badge.svg)](https://github.com/Pavliin/myown-taches/actions/workflows/ci.yml)
+
 Appli Android de tâches pour **Nextcloud et tout serveur CalDAV** qui gère les tâches (VTODO) : Radicale, Baïkal, SOGo, Fastmail… Conçue d'abord pour Nextcloud, dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn) : ses listes sont celles de l'appli Tasks de Nextcloud.
 
 - **Aujourd'hui** : les tâches du jour, celles en retard, et les échéances proches.
