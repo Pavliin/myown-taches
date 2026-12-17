@@ -1,6 +1,6 @@
 # Tâches (MyOwn)
 
-Appli Android de tâches branchée directement sur Nextcloud (CalDAV, listes de l'appli Tasks).
+Appli Android de tâches pour **Nextcloud et tout serveur CalDAV** qui gère les tâches (VTODO) : Radicale, Baïkal, SOGo, Fastmail… Conçue d'abord pour Nextcloud, dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn) : ses listes sont celles de l'appli Tasks de Nextcloud.
 
 - **Aujourd'hui** : les tâches du jour, celles en retard, et les échéances proches.
 - **Date ou échéance** :
@@ -13,6 +13,14 @@ Appli Android de tâches branchée directement sur Nextcloud (CalDAV, listes de 
 - Thème sombre par défaut, couleurs du téléphone (Material You).
 
 Une tâche ouverte depuis l'appli Agenda s'ouvre ici (extra `task` = adresse de la tâche).
+
+## Serveurs compatibles
+
+| Serveur | État |
+|---|---|
+| Nextcloud | Utilisée au quotidien (Nextcloud 35), listes partagées avec l'appli web Tasks. |
+| Radicale | Testée (3.9) : connexion par l'adresse du serveur ou l'adresse CalDAV complète, création de liste, saisie rapide. |
+| Autre serveur CalDAV | Devrait fonctionner s'il gère les VTODO et suit les RFC (découverte RFC 6764, `sync-collection`). Retours bienvenus dans les *issues*. |
 
 ## Construire
 
@@ -36,7 +44,10 @@ L'APK de release est pour l'instant signé avec la clé de débogage : il s'inst
 
 ## Connexion
 
-Au premier lancement : adresse du Nextcloud, puis connexion dans le navigateur (SSO compris). Nextcloud crée un mot de passe d'appli propre à l'appli, révocable dans Paramètres → Sécurité. À défaut, on peut saisir un mot de passe d'appli créé à la main.
+Au premier lancement, saisir l'adresse du serveur, puis :
+
+- **Nextcloud** : « Se connecter » ouvre la connexion dans le navigateur (SSO compris). Nextcloud crée un mot de passe d'appli propre à l'appli, révocable dans Paramètres → Sécurité. On peut aussi saisir un mot de passe d'appli créé à la main.
+- **Autre serveur CalDAV** : « Autre serveur, ou connexion par mot de passe », puis identifiant et mot de passe (ou mot de passe d'application si le serveur en propose). L'adresse peut être celle du serveur ou son adresse CalDAV complète : l'appli trouve le service par la découverte standard (`/.well-known/caldav`, RFC 6764). Le mot de passe est gardé chiffré par le Keystore du téléphone.
 
 ## Licence
 

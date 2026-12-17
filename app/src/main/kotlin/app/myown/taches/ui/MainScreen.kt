@@ -409,7 +409,7 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
                         }
                     }
                 }
-                Text("La liste est créée sur votre Nextcloud et visible aussi dans l'appli web Tasks.", style = MaterialTheme.typography.bodySmall,
+                Text("La liste est créée sur le serveur (avec Nextcloud, elle apparaît aussi dans l'appli web Tasks).", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
         },

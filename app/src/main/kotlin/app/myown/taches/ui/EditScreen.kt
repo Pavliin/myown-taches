@@ -435,7 +435,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Supprimer cette tâche ?") },
-            text = { Text(if (subtasks.isNotEmpty()) "Ses ${subtasks.size} sous-tâches seront aussi supprimées." else "Elle sera supprimée de votre Nextcloud.") },
+            text = { Text(if (subtasks.isNotEmpty()) "Ses ${subtasks.size} sous-tâches seront aussi supprimées." else "Elle sera supprimée du serveur.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; row?.let { r -> scope.launch { repo.delete(r); onClose() } } }) { Text("Supprimer") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
         )

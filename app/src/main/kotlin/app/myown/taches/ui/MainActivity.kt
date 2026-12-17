@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
             MyOwnTheme(app.uiPrefs) {
                 val account by app.store.current.collectAsState()
                 if (account == null) {
-                    LoginScreen("Tâches", Icons.Outlined.TaskAlt, app.store, app.userAgent)
+                    LoginScreen("Tâches", Icons.Outlined.TaskAlt, app.store, app.userAgent, otherServers = "CalDAV")
                 } else {
                     LaunchedEffect(account) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS); app.repository.requestSync(); app.repository.schedulePeriodic() }
                     AppNav(app, pendingTask)
