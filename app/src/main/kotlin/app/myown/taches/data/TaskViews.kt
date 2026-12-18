@@ -1,6 +1,6 @@
 package app.myown.taches.data
 
-import app.myown.core.android.util.tr
+import androidx.annotation.StringRes
 import app.myown.taches.R
 import app.myown.core.ical.TaskTiming
 import java.time.LocalDate
@@ -17,7 +17,14 @@ sealed class View {
 
 enum class SectionKind { OVERDUE, TODAY, DEADLINES, DAY, LIST, NODATE, DONE }
 
-data class Section(val kind: SectionKind, val title: String, val tasks: kotlin.collections.List<TaskRow>, val day: LocalDate? = null, val listUrl: String? = null)
+/**
+ * [title] : nom d'une liste, tel quel. [titleRes] : titre traduit par l'écran (le nombre de tâches
+ * en paramètre) ; la logique reste ainsi testable sans Android.
+ */
+data class Section(
+    val kind: SectionKind, val title: String, val tasks: kotlin.collections.List<TaskRow>,
+    val day: LocalDate? = null, val listUrl: String? = null, @param:StringRes val titleRes: Int? = null,
+)
 
 /**
  * Règles d'affichage, indépendantes d'Android (testées en JVM).
@@ -56,9 +63,9 @@ object TaskViews {
                 (it.timing == TaskTiming.RANGE && it.startDay!! <= t)
         }
         return listOfNotNull(
-            overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, tr(R.string.overdue), it.sortedWith(byUrgency)) },
-            dated.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.TODAY, tr(R.string.today), it.sortedWith(byDate)) },
-            deadlines.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.DEADLINES, tr(R.string.deadlines), it.sortedWith(byUrgency)) },
+            overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, "", it.sortedWith(byUrgency), titleRes = R.string.overdue) },
+            dated.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.TODAY, "", it.sortedWith(byDate), titleRes = R.string.today) },
+            deadlines.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.DEADLINES, "", it.sortedWith(byUrgency), titleRes = R.string.deadlines) },
         )
     }
 
@@ -79,7 +86,7 @@ object TaskViews {
             val date = LocalDate.ofEpochDay(d)
             Section(SectionKind.DAY, "", rows.sortedWith(byDate), day = date)
         }
-        return listOfNotNull(overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, tr(R.string.overdue), it.sortedWith(byUrgency)) }) + sections
+        return listOfNotNull(overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, "", it.sortedWith(byUrgency), titleRes = R.string.overdue) }) + sections
     }
 
     /** Une liste : tâches ouvertes (parents puis sous-tâches), puis terminées. */
@@ -89,7 +96,7 @@ object TaskViews {
         val done = mine.filter { it.completed }.sortedByDescending { it.completedAt ?: 0 }
         return listOfNotNull(
             Section(SectionKind.LIST, "", open, listUrl = listUrl),
-            done.takeIf { showDone && it.isNotEmpty() }?.let { Section(SectionKind.DONE, tr(R.string.completed_x, it.size), it) },
+            done.takeIf { showDone && it.isNotEmpty() }?.let { Section(SectionKind.DONE, "", it, titleRes = R.string.completed_x) },
         )
     }
 

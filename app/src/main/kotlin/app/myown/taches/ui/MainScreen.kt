@@ -231,7 +231,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                         screen.sections.forEach { section ->
                             val header = when (section.kind) {
                                 SectionKind.DAY -> section.day?.let { Dates.relativeDay(it) + if (it.toEpochDay() - LocalDate.now().toEpochDay() >= 2) "" else " · " + Dates.short(it) }
-                                else -> section.title.ifEmpty { null }
+                                else -> section.titleRes?.let { tr(it, section.tasks.size) } ?: section.title.ifEmpty { null }
                             }
                             if (header != null) {
                                 item(key = "h-" + section.kind + section.day + section.listUrl) {
