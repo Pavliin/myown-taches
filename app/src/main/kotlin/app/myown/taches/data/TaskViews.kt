@@ -1,5 +1,7 @@
 package app.myown.taches.data
 
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import app.myown.core.ical.TaskTiming
 import java.time.LocalDate
 
@@ -54,9 +56,9 @@ object TaskViews {
                 (it.timing == TaskTiming.RANGE && it.startDay!! <= t)
         }
         return listOfNotNull(
-            overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, "En retard", it.sortedWith(byUrgency)) },
-            dated.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.TODAY, "Aujourd'hui", it.sortedWith(byDate)) },
-            deadlines.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.DEADLINES, "Échéances", it.sortedWith(byUrgency)) },
+            overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, tr(R.string.overdue), it.sortedWith(byUrgency)) },
+            dated.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.TODAY, tr(R.string.today), it.sortedWith(byDate)) },
+            deadlines.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.DEADLINES, tr(R.string.deadlines), it.sortedWith(byUrgency)) },
         )
     }
 
@@ -77,7 +79,7 @@ object TaskViews {
             val date = LocalDate.ofEpochDay(d)
             Section(SectionKind.DAY, "", rows.sortedWith(byDate), day = date)
         }
-        return listOfNotNull(overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, "En retard", it.sortedWith(byUrgency)) }) + sections
+        return listOfNotNull(overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, tr(R.string.overdue), it.sortedWith(byUrgency)) }) + sections
     }
 
     /** Une liste : tâches ouvertes (parents puis sous-tâches), puis terminées. */
@@ -87,7 +89,7 @@ object TaskViews {
         val done = mine.filter { it.completed }.sortedByDescending { it.completedAt ?: 0 }
         return listOfNotNull(
             Section(SectionKind.LIST, "", open, listUrl = listUrl),
-            done.takeIf { showDone && it.isNotEmpty() }?.let { Section(SectionKind.DONE, "Terminées (${it.size})", it) },
+            done.takeIf { showDone && it.isNotEmpty() }?.let { Section(SectionKind.DONE, tr(R.string.completed_x, it.size), it) },
         )
     }
 

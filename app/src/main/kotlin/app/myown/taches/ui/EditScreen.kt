@@ -1,5 +1,8 @@
 package app.myown.taches.ui
 
+import app.myown.core.android.util.Tr
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,13 +122,15 @@ private data class Draft(
     val parentUid: String? = null,
 )
 
-private enum class ReminderChoice(val label: String, val trigger: Duration?) {
-    NONE("Aucun", null),
-    AT("À l'heure (9 h si jour entier)", Duration.ZERO),
-    M15("15 minutes avant", Duration.ofMinutes(-15)),
-    H1("1 heure avant", Duration.ofHours(-1)),
-    D1("La veille", Duration.ofDays(-1)),
-    CUSTOM("Personnalisé (conservé)", null),
+private enum class ReminderChoice(private val labelRes: Int, val trigger: Duration?) {
+    NONE(R.string.none, null),
+    AT(R.string.at_the_time_9_am_if_all_day, Duration.ZERO),
+    M15(R.string.n15_minutes_before, Duration.ofMinutes(-15)),
+    H1(R.string.n1_hour_before, Duration.ofHours(-1)),
+    D1(R.string.the_day_before, Duration.ofDays(-1)),
+    CUSTOM(R.string.custom_kept, null);
+
+    val label: String get() = tr(labelRes)
 }
 
 private fun draftOf(t: ICalComponent?, row: TaskRow?, defaultList: String?, zone: ZoneId): Draft {
@@ -170,7 +175,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
         } else {
             initial = Draft(listUrl = initialList, parentUid = parentUid)
             // Venu de la saisie rapide (« Plus d'options ») : on garde ce qui était déjà tapé.
-            draft = initialText?.let { draftFromQuickAdd(QuickAdd.parse(it), initial) } ?: initial
+            draft = initialText?.let { draftFromQuickAdd(QuickAdd.parse(it, lang = QuickAdd.Lang.of(Tr.locale)), initial) } ?: initial
         }
         loaded = true
     }
@@ -219,14 +224,14 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(if (href == null) "Nouvelle tâche" else if (readOnly) "Tâche (lecture seule)" else "Modifier") },
-            navigationIcon = { IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Enregistrer et revenir") } },
+            title = { Text(if (href == null) tr(R.string.new_task) else if (readOnly) tr(R.string.task_read_only) else tr(R.string.edit)) },
+            navigationIcon = { IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.save_and_go_back)) } },
             actions = {
-                if (row != null && !readOnly) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Supprimer") }
+                if (row != null && !readOnly) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, tr(R.string.delete)) }
                 // Bouton explicite : le retour enregistre aussi, mais ce n'est pas évident.
                 if (!readOnly && (row == null || draft != initial)) {
                     TextButton(onClick = ::close, enabled = draft.title.isNotBlank() && draft.listUrl != null) {
-                        Text(if (row == null) "Ajouter" else "Enregistrer")
+                        Text(if (row == null) tr(R.string.add) else tr(R.string.save))
                     }
                 }
             },
@@ -239,13 +244,13 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                     CheckCircle(r.completed, priorityColor(draft.priority)) {
                         scope.launch { persist()?.let { repo.toggle(it) }; onClose() }
                     }
-                    Text(if (r.completed) "Terminée" else "À faire", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (r.completed) tr(R.string.done) else tr(R.string.to_do), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             TextField(
                 value = draft.title,
                 onValueChange = { draft = draft.copy(title = it) },
-                placeholder = { Text("Titre") },
+                placeholder = { Text(tr(R.string.title)) },
                 textStyle = MaterialTheme.typography.headlineSmall,
                 readOnly = readOnly,
                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
@@ -255,19 +260,19 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
 
             // Liste
             Box {
-                Field(Icons.Outlined.Label, list?.name ?: "Choisir une liste", leading = { ColorDot(parseColor(list?.color, MaterialTheme.colorScheme.primary)) }) { if (!readOnly && row?.parentUid == null) listMenu = true }
+                Field(Icons.Outlined.Label, list?.name ?: tr(R.string.choose_a_list), leading = { ColorDot(parseColor(list?.color, MaterialTheme.colorScheme.primary)) }) { if (!readOnly && row?.parentUid == null) listMenu = true }
                 DropdownMenu(listMenu, { listMenu = false }) {
                     lists.filter { it.writable }.forEach { l ->
                         DropdownMenuItem(text = { Text(l.name) }, leadingIcon = { ColorDot(parseColor(l.color, MaterialTheme.colorScheme.primary)) }, onClick = { draft = draft.copy(listUrl = l.url); listMenu = false })
                     }
-                    DropdownMenuItem(text = { Text("Nouvelle liste…") }, leadingIcon = { Icon(Icons.Outlined.Add, null) }, onClick = { listMenu = false; newList = true })
+                    DropdownMenuItem(text = { Text(tr(R.string.new_list_2)) }, leadingIcon = { Icon(Icons.Outlined.Add, null) }, onClick = { listMenu = false; newList = true })
                 }
             }
             HorizontalDivider()
 
             // Quand ? Le cœur du modèle date / échéance.
-            Text("Quand", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
-            val options = listOf(TaskTiming.NONE to "Sans date", TaskTiming.DATE to "Le jour", TaskTiming.DEADLINE to "Avant le", TaskTiming.RANGE to "Période")
+            Text(tr(R.string.when_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+            val options = listOf(TaskTiming.NONE to tr(R.string.no_date), TaskTiming.DATE to tr(R.string.on_the_day), TaskTiming.DEADLINE to tr(R.string.due_by), TaskTiming.RANGE to tr(R.string.period))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 options.forEachIndexed { i, (t, label) ->
                     SegmentedButton(
@@ -289,10 +294,10 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             }
             Text(
                 when (draft.timing) {
-                    TaskTiming.NONE -> "Visible dans « Sans date » et dans sa liste."
-                    TaskTiming.DATE -> "À faire ce jour-là : n'apparaît dans « Aujourd'hui » qu'à partir de cette date."
-                    TaskTiming.DEADLINE -> "À faire n'importe quand avant : apparaît dès maintenant dans « Aujourd'hui », parmi les échéances."
-                    TaskTiming.RANGE -> "Apparaît à partir du début, à terminer avant la fin."
+                    TaskTiming.NONE -> tr(R.string.visible_in_no_date_and_in_its_list)
+                    TaskTiming.DATE -> tr(R.string.to_do_on_that_day_only_appears_in_today)
+                    TaskTiming.DEADLINE -> tr(R.string.to_do_any_time_before_appears_in_today_r)
+                    TaskTiming.RANGE -> tr(R.string.appears_from_the_start_to_finish_before)
                 },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -300,14 +305,14 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             if (draft.timing == TaskTiming.DATE || draft.timing == TaskTiming.RANGE) {
                 DateTimeRow(
                     icon = Icons.Outlined.Event,
-                    label = if (draft.timing == TaskTiming.RANGE) "Début" else "Date",
+                    label = if (draft.timing == TaskTiming.RANGE) tr(R.string.start) else tr(R.string.date),
                     date = draft.start, time = draft.startTime, enabled = !readOnly,
                     onDate = { pick = "start" }, onTime = { pick = "startTime" }, onClearTime = { draft = draft.copy(startTime = null) },
                 )
             }
             if (draft.timing == TaskTiming.DEADLINE || draft.timing == TaskTiming.RANGE) {
                 DateTimeRow(
-                    icon = Icons.Outlined.Flag, label = "Échéance",
+                    icon = Icons.Outlined.Flag, label = tr(R.string.due),
                     date = draft.due, time = draft.dueTime, enabled = !readOnly,
                     onDate = { pick = "due" }, onTime = { pick = "dueTime" }, onClearTime = { draft = draft.copy(dueTime = null) },
                 )
@@ -316,14 +321,14 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                 Field(Icons.Outlined.Repeat, describeRule(draft.rule)) { if (!readOnly) recurrence = true }
                 if (draft.rule != null) {
                     ListItem(
-                        headlineContent = { Text("Répéter à partir de la réalisation") },
-                        supportingContent = { Text("La prochaine occurrence se calcule depuis le jour où vous cochez") },
+                        headlineContent = { Text(tr(R.string.repeat_from_completion)) },
+                        supportingContent = { Text(tr(R.string.the_next_occurrence_counts_from_the_day)) },
                         trailingContent = { Switch(draft.fromCompletion, { draft = draft.copy(fromCompletion = it) }, enabled = !readOnly) },
                         modifier = Modifier.padding(start = 40.dp),
                     )
                 }
                 Box {
-                    Field(Icons.Outlined.Alarm, "Rappel : " + draft.reminder.label.lowercase()) { if (!readOnly) reminderMenu = true }
+                    Field(Icons.Outlined.Alarm, tr(R.string.reminder_2) + draft.reminder.label.lowercase()) { if (!readOnly) reminderMenu = true }
                     DropdownMenu(reminderMenu, { reminderMenu = false }) {
                         ReminderChoice.entries.filter { it != ReminderChoice.CUSTOM }.forEach { c ->
                             DropdownMenuItem(text = { Text(c.label) }, onClick = { draft = draft.copy(reminder = c); reminderMenu = false })
@@ -335,10 +340,10 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
 
             // Priorité
             Box {
-                val pLabel = when (draft.priority) { 0 -> "Aucune priorité"; in 1..4 -> "Priorité haute"; 5 -> "Priorité moyenne"; else -> "Priorité basse" }
+                val pLabel = when (draft.priority) { 0 -> tr(R.string.no_priority); in 1..4 -> tr(R.string.high_priority); 5 -> tr(R.string.medium_priority); else -> tr(R.string.low_priority) }
                 Field(Icons.Outlined.PriorityHigh, pLabel, tint = priorityColor(draft.priority)) { if (!readOnly) priorityMenu = true }
                 DropdownMenu(priorityMenu, { priorityMenu = false }) {
-                    listOf(0 to "Aucune", 1 to "Haute", 5 to "Moyenne", 9 to "Basse").forEach { (v, l) ->
+                    listOf(0 to tr(R.string.none_2), 1 to tr(R.string.high), 5 to tr(R.string.medium), 9 to tr(R.string.low)).forEach { (v, l) ->
                         DropdownMenuItem(text = { Text(l) }, onClick = { draft = draft.copy(priority = v); priorityMenu = false })
                     }
                 }
@@ -351,11 +356,11 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                     draft.tags.forEach { tag ->
                         InputChip(selected = false, onClick = { if (!readOnly) draft = draft.copy(tags = draft.tags - tag) }, label = { Text(tag) },
-                            trailingIcon = { if (!readOnly) Icon(Icons.Outlined.Close, "Retirer", Modifier.size(16.dp)) })
+                            trailingIcon = { if (!readOnly) Icon(Icons.Outlined.Close, tr(R.string.remove), Modifier.size(16.dp)) })
                     }
                     if (!readOnly) {
                         OutlinedTextField(
-                            newTag, { newTag = it.replace(",", "") }, placeholder = { Text("Ajouter une étiquette") }, singleLine = true,
+                            newTag, { newTag = it.replace(",", "") }, placeholder = { Text(tr(R.string.add_a_tag)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = {
                                 if (newTag.isNotBlank()) draft = draft.copy(tags = (draft.tags + newTag.trim()).distinct()); newTag = ""
@@ -371,7 +376,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                 Icon(Icons.AutoMirrored.Outlined.Notes, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
                 Spacer(Modifier.width(16.dp))
                 OutlinedTextField(
-                    draft.notes, { draft = draft.copy(notes = it) }, placeholder = { Text("Notes") }, readOnly = readOnly,
+                    draft.notes, { draft = draft.copy(notes = it) }, placeholder = { Text(tr(R.string.notes)) }, readOnly = readOnly,
                     minLines = 3, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
@@ -380,7 +385,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             // Sous-tâches
             if (draft.parentUid == null) {
                 HorizontalDivider(Modifier.padding(top = 8.dp))
-                Text("Sous-tâches", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+                Text(tr(R.string.subtasks), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
                 subtasks.forEach { s ->
                     Row(Modifier.fillMaxWidth().clickable { scope.launch { persist(); onOpenTask(s.href) } }.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         CheckCircle(s.completed, priorityColor(s.priority)) { scope.launch { repo.toggle(s) } }
@@ -392,13 +397,13 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                         Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(16.dp))
                         OutlinedTextField(
-                            newSub, { newSub = it }, placeholder = { Text("Ajouter une sous-tâche") }, singleLine = true,
+                            newSub, { newSub = it }, placeholder = { Text(tr(R.string.add_a_subtask)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
                             keyboardActions = KeyboardActions(onDone = {
                                 val text = newSub.trim()
                                 if (text.isNotEmpty() && draft.title.isNotBlank()) scope.launch {
                                     val parent = persist() ?: return@launch
-                                    val p = QuickAdd.parse(text)
+                                    val p = QuickAdd.parse(text, lang = QuickAdd.Lang.of(Tr.locale))
                                     repo.save(null, parent.listUrl) { t ->
                                         t.summary = p.title
                                         t.parentUid = parent.uid
@@ -428,16 +433,16 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
     if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c ->
         scope.launch {
             try { repo.createList(n, c)?.let { url -> draft = draft.copy(listUrl = url) } }
-            catch (e: Exception) { android.widget.Toast.makeText(app, "Liste non créée : ${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+            catch (e: Exception) { android.widget.Toast.makeText(app, tr(R.string.list_not_created_x, e.message), android.widget.Toast.LENGTH_LONG).show() }
         }
     })
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Supprimer cette tâche ?") },
-            text = { Text(if (subtasks.isNotEmpty()) "Ses ${subtasks.size} sous-tâches seront aussi supprimées." else "Elle sera supprimée du serveur.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; row?.let { r -> scope.launch { repo.delete(r); onClose() } } }) { Text("Supprimer") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+            title = { Text(tr(R.string.delete_this_task)) },
+            text = { Text(if (subtasks.isNotEmpty()) tr(R.string.its_x_subtasks_will_be_deleted_too, subtasks.size) else tr(R.string.it_will_be_deleted_from_the_server)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; row?.let { r -> scope.launch { repo.delete(r); onClose() } } }) { Text(tr(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
         )
     }
 }
@@ -479,13 +484,13 @@ private fun DateTimeRow(icon: ImageVector, label: String, date: LocalDate?, time
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).clickable(enabled = enabled, onClick = onDate).padding(vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(date?.let { Dates.long(it) } ?: "Choisir", style = MaterialTheme.typography.bodyLarge)
+            Text(date?.let { Dates.long(it) } ?: tr(R.string.choose), style = MaterialTheme.typography.bodyLarge)
         }
         if (time != null) {
             TextButton(onClick = onTime, enabled = enabled) { Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(Dates.time(time)) }
-            IconButton(onClick = onClearTime, enabled = enabled) { Icon(Icons.Outlined.Close, "Retirer l'heure") }
+            IconButton(onClick = onClearTime, enabled = enabled) { Icon(Icons.Outlined.Close, tr(R.string.remove_the_time)) }
         } else {
-            TextButton(onClick = onTime, enabled = enabled) { Text("Ajouter une heure") }
+            TextButton(onClick = onTime, enabled = enabled) { Text(tr(R.string.add_a_time)) }
         }
     }
 }

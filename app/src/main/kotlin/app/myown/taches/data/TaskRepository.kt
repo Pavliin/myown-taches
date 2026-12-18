@@ -1,5 +1,7 @@
 package app.myown.taches.data
 
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -271,7 +273,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
                     val ldt = if (base.isAllDay) base.localDate(zone).atTime(LocalTime.of(9, 0)) else base.localDateTime(zone)
                     ldt.plus(a.trigger).atZone(zone).toInstant().toEpochMilli()
                 }
-                Reminders.Reminder("${row.uid}#$i", at, t.summary ?: "Tâche", "Rappel de tâche", row.href)
+                Reminders.Reminder("${row.uid}#$i", at, t.summary ?: tr(R.string.task), tr(R.string.task_reminder), row.href)
             }
         }
         Reminders.replaceAll(context, list)

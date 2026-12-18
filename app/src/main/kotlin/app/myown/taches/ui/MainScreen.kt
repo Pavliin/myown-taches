@@ -1,5 +1,8 @@
 package app.myown.taches.ui
 
+import app.myown.core.android.util.Tr
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -109,12 +112,12 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private fun View.title(lists: List<app.myown.taches.data.TaskList>) = when (this) {
-    View.Today -> "Aujourd'hui"
-    View.Upcoming -> "À venir"
-    View.All -> "Toutes les tâches"
-    View.NoDate -> "Sans date"
-    View.Done -> "Terminées"
-    is View.List -> lists.firstOrNull { it.url == url }?.name ?: "Liste"
+    View.Today -> tr(R.string.today)
+    View.Upcoming -> tr(R.string.upcoming)
+    View.All -> tr(R.string.all_tasks)
+    View.NoDate -> tr(R.string.no_date)
+    View.Done -> tr(R.string.completed)
+    is View.List -> lists.firstOrNull { it.url == url }?.name ?: tr(R.string.list)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -137,12 +140,12 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
             when (m) {
                 is MainViewModel.UiMessage.Completed -> {
                     snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar("« ${m.title} » terminée", "Annuler", duration = SnackbarDuration.Short)
+                    val r = snackbar.showSnackbar(tr(R.string.x_completed, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
                     if (r == SnackbarResult.ActionPerformed) vm.undo(m.undo)
                 }
                 is MainViewModel.UiMessage.Deleted -> {
                     snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar("« ${m.title} » supprimée", "Annuler", duration = SnackbarDuration.Short)
+                    val r = snackbar.showSnackbar(tr(R.string.x_deleted, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
                     if (r == SnackbarResult.ActionPerformed) vm.restore(m.row)
                 }
                 is MainViewModel.UiMessage.Error -> snackbar.showSnackbar(m.text)
@@ -153,26 +156,26 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                Text("Tâches", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
+                Text(tr(R.string.tasks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
                 fun go(v: View) { vm.view.value = v; scope.launch { drawer.close() } }
-                DrawerEntry("Aujourd'hui", Icons.Outlined.Today, view == View.Today, screen.counts["today"]) { go(View.Today) }
-                DrawerEntry("À venir", Icons.Outlined.CalendarMonth, view == View.Upcoming) { go(View.Upcoming) }
-                DrawerEntry("Toutes", Icons.Outlined.Inbox, view == View.All) { go(View.All) }
-                DrawerEntry("Sans date", Icons.Outlined.EventBusy, view == View.NoDate) { go(View.NoDate) }
-                DrawerEntry("Terminées", Icons.Outlined.DoneAll, view == View.Done) { go(View.Done) }
+                DrawerEntry(tr(R.string.today), Icons.Outlined.Today, view == View.Today, screen.counts["today"]) { go(View.Today) }
+                DrawerEntry(tr(R.string.upcoming), Icons.Outlined.CalendarMonth, view == View.Upcoming) { go(View.Upcoming) }
+                DrawerEntry(tr(R.string.all), Icons.Outlined.Inbox, view == View.All) { go(View.All) }
+                DrawerEntry(tr(R.string.no_date), Icons.Outlined.EventBusy, view == View.NoDate) { go(View.NoDate) }
+                DrawerEntry(tr(R.string.completed), Icons.Outlined.DoneAll, view == View.Done) { go(View.Done) }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Listes", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 8.dp))
+                Text(tr(R.string.lists), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 8.dp))
                 lists.forEach { l ->
                     NavigationDrawerItem(
                         label = { Text(l.name, color = if (l.visible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) },
                         icon = { ColorDot(parseColor(l.color, MaterialTheme.colorScheme.primary)) },
                         badge = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (l.shared) Icon(Icons.Outlined.People, "Partagée", Modifier.size(16.dp))
+                                if (l.shared) Icon(Icons.Outlined.People, tr(R.string.shared), Modifier.size(16.dp))
                                 Text(screen.counts[l.url]?.toString() ?: "", modifier = Modifier.padding(start = 6.dp))
                                 IconButton(onClick = { vm.setListVisible(l.url, !l.visible) }, modifier = Modifier.size(36.dp)) {
                                     Icon(if (l.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                                        if (l.visible) "Masquer des vues globales" else "Afficher dans les vues globales", Modifier.size(18.dp))
+                                        if (l.visible) tr(R.string.hide_from_overall_views) else tr(R.string.show_in_overall_views), Modifier.size(18.dp))
                                 }
                             }
                         },
@@ -181,9 +184,9 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                     )
                 }
-                DrawerEntry("Nouvelle liste", Icons.Outlined.Add, false) { newList = true; scope.launch { drawer.close() } }
+                DrawerEntry(tr(R.string.new_list), Icons.Outlined.Add, false) { newList = true; scope.launch { drawer.close() } }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                DrawerEntry("Réglages", Icons.Outlined.Settings, false) { scope.launch { drawer.close() }; onSettings() }
+                DrawerEntry(tr(R.string.settings), Icons.Outlined.Settings, false) { scope.launch { drawer.close() }; onSettings() }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -194,9 +197,9 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                 Column {
                     TopAppBar(
                         title = { Text(view.title(lists)) },
-                        navigationIcon = { IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, "Menu") } },
+                        navigationIcon = { IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, tr(R.string.menu)) } },
                         actions = {
-                            if (sync is TaskRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, "Hors ligne", Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (sync is TaskRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, tr(R.string.offline), Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         scrollBehavior = scroll,
                     )
@@ -204,7 +207,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                 }
             },
             floatingActionButton = {
-                if (lists.any { it.writable }) FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Filled.Add, "Nouvelle tâche") }
+                if (lists.any { it.writable }) FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Filled.Add, tr(R.string.new_task)) }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { pad ->
@@ -219,9 +222,9 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                 val empty = screen.sections.all { it.tasks.isEmpty() }
                 if (empty) {
                     when {
-                        !screen.loaded -> EmptyState(Icons.Outlined.Schedule, "Synchronisation…", "Récupération de vos listes")
-                        view == View.Today -> EmptyState(Icons.Outlined.TaskAlt, "Rien pour aujourd'hui", "Profitez-en, ou ajoutez une tâche avec +")
-                        else -> EmptyState(Icons.AutoMirrored.Outlined.List, "Aucune tâche ici")
+                        !screen.loaded -> EmptyState(Icons.Outlined.Schedule, "Synchronisation…", tr(R.string.fetching_your_lists))
+                        view == View.Today -> EmptyState(Icons.Outlined.TaskAlt, tr(R.string.nothing_for_today), tr(R.string.enjoy_or_add_a_task_with))
+                        else -> EmptyState(Icons.AutoMirrored.Outlined.List, tr(R.string.no_tasks_here))
                     }
                 } else {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -312,7 +315,7 @@ fun QuickAddSheet(
     var pickList by remember { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val parsed = remember(text) { QuickAdd.parse(text) }
+    val parsed = remember(text) { QuickAdd.parse(text, lang = QuickAdd.Lang.of(Tr.locale)) }
     val list = lists.firstOrNull { it.url == listUrl } ?: lists.firstOrNull()
 
     fun submit() {
@@ -328,35 +331,35 @@ fun QuickAddSheet(
                     value = text,
                     // Entrée (clavier physique) valide aussi : une tâche tient sur une ligne.
                     onValueChange = { if (it.contains('\n')) { text = it.replace("\n", " ").trim(); submit() } else text = it },
-                    placeholder = { Text("Ex. : Appeler Paul demain 14h") },
+                    placeholder = { Text(tr(R.string.e_g_call_paul_tomorrow_2pm)) },
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submit() }),
                     maxLines = 3,
                 )
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton(onClick = ::submit, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Outlined.Send, "Ajouter") }
+                FilledIconButton(onClick = ::submit, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Outlined.Send, tr(R.string.add)) }
             }
             // Aperçu de ce qui a été compris dans la phrase.
             AnimatedVisibility(parsed.date != null || parsed.rrule != null || parsed.priority > 0 || parsed.tags.isNotEmpty()) {
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     parsed.date?.let { d ->
                         val time = parsed.time?.let { " " + Dates.time(it) } ?: ""
-                        if (parsed.kind == QuickAdd.Kind.DEADLINE) AssistChip({}, { Text("Avant ${Dates.relativeDay(d).lowercase()}$time") }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) })
+                        if (parsed.kind == QuickAdd.Kind.DEADLINE) AssistChip({}, { Text(tr(R.string.due_xx, Dates.relativeDay(d).lowercase(), time)) }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) })
                         else AssistChip({}, { Text(Dates.relativeDay(d) + time) }, leadingIcon = { Icon(Icons.Outlined.Event, null, Modifier.size(16.dp)) })
                     }
-                    parsed.rrule?.let { AssistChip({}, { Text(RRuleText.describe(it)) }, leadingIcon = { Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp)) }) }
-                    if (parsed.priority > 0) AssistChip({}, { Text(when (parsed.priority) { 1 -> "Haute"; 5 -> "Moyenne"; else -> "Basse" }) }, leadingIcon = { Icon(Icons.Outlined.PriorityHigh, null, Modifier.size(16.dp)) })
+                    parsed.rrule?.let { AssistChip({}, { Text(RRuleText.describe(it, Tr.french)) }, leadingIcon = { Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp)) }) }
+                    if (parsed.priority > 0) AssistChip({}, { Text(when (parsed.priority) { 1 -> tr(R.string.high); 5 -> tr(R.string.medium); else -> tr(R.string.low) }) }, leadingIcon = { Icon(Icons.Outlined.PriorityHigh, null, Modifier.size(16.dp)) })
                     parsed.tags.forEach { AssistChip({}, { Text(it) }, leadingIcon = { Icon(Icons.Outlined.Label, null, Modifier.size(16.dp)) }) }
                 }
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (list != null) AssistChip(onClick = { pickList = true }, label = { Text(list.name) }, leadingIcon = { ColorDot(parseColor(list.color, MaterialTheme.colorScheme.primary)) })
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onDetails(list?.url, text) }) { Text("Plus d'options") }
+                TextButton(onClick = { onDetails(list?.url, text) }) { Text(tr(R.string.more_options)) }
             }
             Text(
-                "Astuces : « demain », « lundi 9h », « avant vendredi » (échéance), « chaque semaine », « !! » (priorité), « #étiquette ».",
+                tr(R.string.tips_tomorrow_monday_9am_by_friday_deadl),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -365,7 +368,7 @@ fun QuickAddSheet(
     if (pickList) {
         AlertDialog(
             onDismissRequest = { pickList = false },
-            title = { Text("Liste") },
+            title = { Text(tr(R.string.list)) },
             confirmButton = {},
             text = {
                 Column {
@@ -379,7 +382,7 @@ fun QuickAddSheet(
                     Row(Modifier.fillMaxWidth().clickable { pickList = false; newList = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
-                        Text("Nouvelle liste…", color = MaterialTheme.colorScheme.primary)
+                        Text(tr(R.string.new_list_2), color = MaterialTheme.colorScheme.primary)
                     }
                 }
             },
@@ -395,12 +398,12 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
     var color by remember { mutableStateOf(CalendarPalette.first()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nouvelle liste") },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim(), color); onDismiss() }) { Text("Créer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        title = { Text(tr(R.string.new_list)) },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim(), color); onDismiss() }) { Text(tr(R.string.create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
         text = {
             Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(tr(R.string.name)) }, singleLine = true)
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CalendarPalette.forEach { c ->
                         val selected = c == color
@@ -409,7 +412,7 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
                         }
                     }
                 }
-                Text("La liste est créée sur le serveur (avec Nextcloud, elle apparaît aussi dans l'appli web Tasks).", style = MaterialTheme.typography.bodySmall,
+                Text(tr(R.string.the_list_is_created_on_the_server_with_n), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
         },

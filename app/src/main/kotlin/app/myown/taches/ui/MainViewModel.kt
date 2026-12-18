@@ -85,7 +85,7 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
         val writable = lists.value.filter { it.writable }
         (view.value as? View.List)?.url?.let { u -> if (writable.any { it.url == u }) return u }
         app.prefs.defaultList.value?.let { u -> if (writable.any { it.url == u }) return u }
-        return writable.firstOrNull { it.name.equals("Tâches", true) }?.url ?: writable.firstOrNull()?.url
+        return writable.firstOrNull { it.name.trim().lowercase() in TASK_LIST_NAMES }?.url ?: writable.firstOrNull()?.url
     }
 
     /** Création depuis la saisie rapide. Depuis « Aujourd'hui », une tâche sans date est datée du jour. */
@@ -117,3 +117,6 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
 
     fun setListVisible(url: String, visible: Boolean) = viewModelScope.launch { repo.setListVisible(url, visible) }
 }
+
+/** Nom de la liste prise par défaut, en français ou en anglais. */
+private val TASK_LIST_NAMES = setOf("tâches", "taches", "tasks")

@@ -1,0 +1,6 @@
+First public release.
+
+- Today view, dated or due tasks, natural-language quick add ("tomorrow 9am", "by friday").
+- Nextcloud (Tasks lists) or any CalDAV server.
+- Recurrences, subtasks, reminders with a "Done" button in the notification.
+- Works offline, merges concurrent changes.

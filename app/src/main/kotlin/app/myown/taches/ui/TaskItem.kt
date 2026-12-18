@@ -1,5 +1,7 @@
 package app.myown.taches.ui
 
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,7 +74,7 @@ fun CheckCircle(checked: Boolean, color: Color, onClick: () -> Unit) {
     val bg by animateColorAsState(if (checked) color else Color.Transparent, label = "check")
     Box(
         Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick)
-            .semantics { role = Role.Checkbox; stateDescription = if (checked) "Terminée" else "À faire" },
+            .semantics { role = Role.Checkbox; stateDescription = if (checked) tr(R.string.done) else tr(R.string.to_do) },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(bg).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
@@ -138,7 +140,7 @@ fun TaskItem(
             CheckCircle(row.completed, priorityColor(row.priority), onClick = { if (writable) onToggle() })
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
-                    row.summary.ifEmpty { "(sans titre)" },
+                    row.summary.ifEmpty { tr(R.string.untitled) },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -170,13 +172,13 @@ fun TaskItem(
                                 else -> muted
                             }
                             val prefix = if (row.timing == TaskTiming.RANGE && row.startDay!! > today.toEpochDay()) "du ${Dates.short(LocalDate.ofEpochDay(row.startDay))} " else ""
-                            Meta(Icons.Outlined.Flag, "${prefix}avant ${Dates.short(d, today)}${timeOf(row.dueMinute)} · ${Dates.countdown(d, today)}", color)
+                            Meta(Icons.Outlined.Flag, tr(R.string.xdue_xx_x, prefix, Dates.short(d, today), timeOf(row.dueMinute), Dates.countdown(d, today)), color)
                         }
                         TaskTiming.NONE -> {}
                     }
-                    if (row.recurring) Icon(Icons.Outlined.Repeat, "Récurrente", Modifier.size(14.dp), tint = muted)
-                    if (row.hasAlarm && !row.completed) Icon(Icons.Outlined.Alarm, "Rappel", Modifier.size(14.dp), tint = muted)
-                    if (!row.description.isNullOrBlank()) Icon(Icons.Outlined.Notes, "Notes", Modifier.size(14.dp), tint = muted)
+                    if (row.recurring) Icon(Icons.Outlined.Repeat, tr(R.string.recurring), Modifier.size(14.dp), tint = muted)
+                    if (row.hasAlarm && !row.completed) Icon(Icons.Outlined.Alarm, tr(R.string.reminder), Modifier.size(14.dp), tint = muted)
+                    if (!row.description.isNullOrBlank()) Icon(Icons.Outlined.Notes, tr(R.string.notes), Modifier.size(14.dp), tint = muted)
                     subtaskCount?.let { (done, total) -> Text("$done/$total", style = MaterialTheme.typography.labelMedium, color = muted) }
                     row.tags.forEach { tag ->
                         Text(

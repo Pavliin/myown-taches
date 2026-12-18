@@ -1,0 +1,26 @@
+An Android task app that talks directly to your server: Nextcloud (lists of the Tasks app) or any other CalDAV server that handles tasks (Radicale, Baïkal, SOGo, Fastmail…). No account with us, no middleman server, no ads, no tracking.
+
+<b>Today, and nothing more</b>
+• The Today view gathers the day's tasks, overdue ones and upcoming deadlines.
+• "On the day": to do that day. "Due by": to do any time until then, shown as the deadline gets closer (adjustable horizon).
+
+<b>Quick add, in plain words</b>
+• "Call the garage tomorrow 9am", "Report by friday !!", "Take out the bins every tuesday #home": date, time, priority, recurrence and tag are recognised. Works in English and in French.
+
+<b>Everything you need</b>
+• Lists (created from the app), subtasks, priorities, tags.
+• Recurrences, including "repeat from completion".
+• Reminders, with a "Done" button right in the notification.
+• Swipe to complete or delete, with undo.
+
+<b>Reliable</b>
+• Works offline: everything is saved on the phone, then synced.
+• A change made elsewhere in the meantime is merged, not overwritten.
+• Works hand in hand with the MyOwn Calendar app.
+
+<b>Sign-in</b>
+With Nextcloud, you sign in through the browser (SSO included): the app never sees your password. With another CalDAV server: username and password, stored encrypted on the phone.
+
+The interface is in English, or in French when the phone is set to French.
+
+Free software (AGPL-3.0), built as part of MyOwn, a self-hosted personal cloud for family and friends. Source code: https://github.com/Pavliin/myown-taches

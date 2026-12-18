@@ -1,5 +1,7 @@
 package app.myown.taches
 
+import app.myown.core.android.util.Tr
+import app.myown.core.android.util.tr
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
@@ -33,7 +35,8 @@ class TachesApp : Application(), ReminderHost {
 
     override fun onCreate() {
         super.onCreate()
-        Reminders.ensureChannel(this, "Rappels de tâches")
+        Tr.init(this)
+        Reminders.ensureChannel(this, tr(R.string.task_reminders))
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 if (store.current.value != null) repository.requestSync()
@@ -55,7 +58,7 @@ class TachesApp : Application(), ReminderHost {
             .putExtra(ReminderActionReceiver.EXTRA_HREF, href)
             .putExtra(ReminderActionReceiver.EXTRA_ID, id)
         val pi = PendingIntent.getBroadcast(context, id.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return listOf(NotificationCompat.Action.Builder(0, "Terminée", pi).build())
+        return listOf(NotificationCompat.Action.Builder(0, tr(R.string.done), pi).build())
     }
 }
 

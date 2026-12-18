@@ -1,5 +1,7 @@
 package app.myown.taches.ui
 
+import app.myown.core.android.util.tr
+import app.myown.taches.R
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -58,7 +60,7 @@ class MainActivity : ComponentActivity() {
             MyOwnTheme(app.uiPrefs) {
                 val account by app.store.current.collectAsState()
                 if (account == null) {
-                    LoginScreen("Tâches", Icons.Outlined.TaskAlt, app.store, app.userAgent, otherServers = "CalDAV")
+                    LoginScreen(tr(R.string.tasks), Icons.Outlined.TaskAlt, app.store, app.userAgent, otherServers = "CalDAV")
                 } else {
                     LaunchedEffect(account) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS); app.repository.requestSync(); app.repository.schedulePeriodic() }
                     AppNav(app, pendingTask)
@@ -135,33 +137,33 @@ private fun TaskSettings(app: TachesApp, vm: MainViewModel) {
     val showDone by app.prefs.showDone.collectAsState()
     var listMenu by remember { mutableStateOf(false) }
     var horizonMenu by remember { mutableStateOf(false) }
-    SectionHeader("Tâches")
+    SectionHeader(tr(R.string.tasks))
     ExactAlarmSetting()
     Box {
         ListItem(
-            headlineContent = { Text("Liste par défaut") },
-            supportingContent = { Text(lists.firstOrNull { it.url == defaultList }?.name ?: "Automatique (« Tâches » si elle existe)") },
+            headlineContent = { Text(tr(R.string.default_list)) },
+            supportingContent = { Text(lists.firstOrNull { it.url == defaultList }?.name ?: tr(R.string.automatic_tasks_if_it_exists)) },
             modifier = Modifier.clickable { listMenu = true },
         )
         DropdownMenu(listMenu, { listMenu = false }) {
-            DropdownMenuItem(text = { Text("Automatique") }, onClick = { app.prefs.setDefaultList(null); listMenu = false })
+            DropdownMenuItem(text = { Text(tr(R.string.automatic)) }, onClick = { app.prefs.setDefaultList(null); listMenu = false })
             lists.filter { it.writable }.forEach { l -> DropdownMenuItem(text = { Text(l.name) }, onClick = { app.prefs.setDefaultList(l.url); listMenu = false }) }
         }
     }
     Box {
         ListItem(
-            headlineContent = { Text("Échéances dans « Aujourd'hui »") },
-            supportingContent = { Text(horizon?.let { "Celles des $it prochains jours" } ?: "Toutes, même lointaines") },
+            headlineContent = { Text(tr(R.string.deadlines_in_today)) },
+            supportingContent = { Text(horizon?.let { tr(R.string.those_of_the_next_x_days, it) } ?: tr(R.string.all_even_far_off)) },
             modifier = Modifier.clickable { horizonMenu = true },
         )
         DropdownMenu(horizonMenu, { horizonMenu = false }) {
             listOf(3, 7, 14, 30, null).forEach { h ->
-                DropdownMenuItem(text = { Text(h?.let { "$it jours" } ?: "Toutes") }, onClick = { app.prefs.setHorizon(h); horizonMenu = false })
+                DropdownMenuItem(text = { Text(h?.let { "$it jours" } ?: tr(R.string.all)) }, onClick = { app.prefs.setHorizon(h); horizonMenu = false })
             }
         }
     }
     ListItem(
-        headlineContent = { Text("Afficher les tâches terminées dans les listes") },
+        headlineContent = { Text(tr(R.string.show_completed_tasks_in_lists)) },
         trailingContent = { Switch(showDone, app.prefs::setShowDone) },
         modifier = Modifier.clickable { app.prefs.setShowDone(!showDone) },
     )
