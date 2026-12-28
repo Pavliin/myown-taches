@@ -154,6 +154,13 @@ class RepositoryTest {
         assertFalse(now(row)!!.completed)
     }
 
+    /** Case du widget et bouton de notification : un double appui ne rouvre pas la tâche. */
+    @Test fun completingTwiceKeepsTheTaskDone() = runBlocking {
+        val row = create()
+        repo.complete(row.href); repo.complete(row.href)
+        assertTrue(now(row)!!.completed)
+    }
+
     @Test fun undoingADeletionBringsBackSubtasks() = runBlocking {
         val row = synced()
         create("Trouver le numéro", parent = row.uid)

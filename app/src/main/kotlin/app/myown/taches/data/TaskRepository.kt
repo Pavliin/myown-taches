@@ -32,6 +32,7 @@ import app.myown.core.ical.master
 import app.myown.core.ical.summary
 import app.myown.core.ical.touch
 import app.myown.taches.TachesApp
+import app.myown.taches.widget.TasksWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -95,6 +96,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
     /** Après chaque modification : les rappels suivent tout de suite, même hors ligne, puis l'envoi est demandé. */
     private suspend fun changedLocally() {
         scheduleReminders()
+        TasksWidget.refresh(context)
         requestSync()
     }
 
@@ -126,8 +128,8 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         return Undo(row, created?.href)
     }
 
-    /** « Terminée » depuis une notification : coche la tâche (si elle ne l'est pas déjà) et retire ses autres rappels. */
-    suspend fun completeFromReminder(href: String) {
+    /** « Terminée » depuis une notification ou le widget : coche la tâche (si elle ne l'est pas déjà) et retire ses autres rappels. */
+    suspend fun complete(href: String) {
         val row = dao.task(href) ?: return
         if (!row.completed) toggle(row)
     }
@@ -172,7 +174,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         else dao.upsert(row.copy(pending = Pending.DELETE))
     }
 
-    suspend fun setListVisible(url: String, visible: Boolean) = dao.setListVisible(url, visible)
+    suspend fun setListVisible(url: String, visible: Boolean) { dao.setListVisible(url, visible); TasksWidget.refresh(context) }
 
     suspend fun createList(name: String, color: String): String? {
         val dav = store.client() ?: return null
@@ -185,6 +187,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
     suspend fun clearLocal() {
         dao.clearTasks(); dao.clearLists(); snoozes.clearAll()
         Reminders.replaceAll(context, emptyList())
+        TasksWidget.refresh(context)
     }
 
     // ------------------------------------------------------------ Synchronisation
@@ -235,6 +238,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
                 dao.upsertList(list.copy(syncToken = res.newToken ?: list.syncToken))
             }
             scheduleReminders()
+            TasksWidget.refresh(context)
             _state.value = SyncState.Idle
             if (sentTasks) app.myown.core.android.util.SyncNudge.send(context, app.myown.core.android.util.SyncNudge.AGENDA)
             return true

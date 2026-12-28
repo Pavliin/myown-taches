@@ -4,6 +4,10 @@ import app.myown.core.android.util.Tr
 import app.myown.core.android.util.tr
 import app.myown.taches.QuickDraft
 import app.myown.taches.R
+import app.myown.taches.data.TaskRow
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -125,11 +129,12 @@ private fun View.title(lists: List<app.myown.taches.data.TaskList>) = when (this
     View.NoDate -> tr(R.string.no_date)
     View.Done -> tr(R.string.completed)
     is View.List -> lists.firstOrNull { it.url == url }?.name ?: tr(R.string.list)
+    is View.Tag -> name
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Unit, onQuickAdd: () -> Unit, onSettings: () -> Unit) {
+fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Unit, onQuickAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
     val view by vm.view.collectAsState()
     val lists by vm.lists.collectAsState()
     val screen by vm.screen.collectAsState()
@@ -141,23 +146,8 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Uni
     var newList by remember { mutableStateOf(false) }
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    LaunchedEffect(Unit) {
-        vm.messages.collect { m ->
-            when (m) {
-                is MainViewModel.UiMessage.Completed -> {
-                    snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar(tr(R.string.x_completed, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
-                    if (r == SnackbarResult.ActionPerformed) vm.undo(m.undo)
-                }
-                is MainViewModel.UiMessage.Deleted -> {
-                    snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar(tr(R.string.x_deleted, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
-                    if (r == SnackbarResult.ActionPerformed) vm.restore(m.rows)
-                }
-                is MainViewModel.UiMessage.Error -> snackbar.showSnackbar(m.text)
-            }
-        }
-    }
+    TaskMessages(vm, snackbar)
+    BackHandler(enabled = view is View.Tag && drawer.isClosed) { vm.leaveTag() }
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet {
@@ -203,8 +193,12 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Uni
                 Column {
                     TopAppBar(
                         title = { Text(view.title(lists)) },
-                        navigationIcon = { IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, tr(R.string.menu)) } },
+                        navigationIcon = {
+                            if (view is View.Tag) IconButton(onClick = vm::leaveTag) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) }
+                            else IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, tr(R.string.menu)) }
+                        },
                         actions = {
+                            IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, tr(R.string.search)) }
                             if (sync is TaskRepository.SyncState.Failed) Icon(Icons.Outlined.CloudOff, tr(R.string.offline), Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         scrollBehavior = scroll,
@@ -222,9 +216,6 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Uni
                 onRefresh = { vm.refresh() },
                 modifier = Modifier.padding(pad).fillMaxSize(),
             ) {
-                val byUid = remember(all) { all.associateBy { it.uid } }
-                val children = remember(all) { all.filter { it.parentUid != null }.groupBy { it.parentUid!! } }
-                val listsByUrl = remember(lists) { lists.associateBy { it.url } }
                 val empty = screen.sections.all { it.tasks.isEmpty() }
                 if (empty) {
                     when {
@@ -233,38 +224,76 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Uni
                         else -> EmptyState(Icons.AutoMirrored.Outlined.List, tr(R.string.no_tasks_here))
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                        screen.sections.forEach { section ->
-                            val header = when (section.kind) {
-                                SectionKind.DAY -> section.day?.let { Dates.relativeDay(it) + if (it.toEpochDay() - LocalDate.now().toEpochDay() >= 2) "" else " · " + Dates.short(it) }
-                                else -> section.titleRes?.let { tr(it, section.tasks.size) } ?: section.title.ifEmpty { null }
-                            }
-                            if (header != null) {
-                                item(key = "h-" + section.kind + section.day + section.listUrl) {
-                                    SectionTitle(header, section.kind, section.tasks.size, Modifier.animateItem())
-                                }
-                            }
-                            items(section.tasks, key = { section.kind.name + (section.day ?: "") + it.href }) { row ->
-                                val kids = children[row.uid]
-                                TaskItem(
-                                    row = row,
-                                    list = listsByUrl[row.listUrl],
-                                    showList = view !is View.List,
-                                    depth = if (section.kind == SectionKind.LIST || section.kind == SectionKind.NODATE) TaskViews.depth(row, byUid) else 0,
-                                    subtaskCount = kids?.let { k -> k.count { it.completed } to k.size },
-                                    onToggle = { vm.toggle(row) },
-                                    onOpen = { onOpen(row.href, row.listUrl) },
-                                    onDelete = { vm.delete(row) },
-                                )
-                            }
-                        }
-                    }
+                    TaskSections(
+                        screen.sections, all, lists, showList = view !is View.List && view !is View.Tag,
+                        onOpen = { onOpen(it.href, it.listUrl) }, onToggle = { vm.toggle(it) }, onDelete = { vm.delete(it) }, onTag = { vm.openTag(it) },
+                    )
                 }
             }
         }
     }
 
     if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c -> vm.createList(n, c) })
+}
+
+/** « Terminée » et « Supprimée », avec Annuler. */
+@Composable
+internal fun TaskMessages(vm: MainViewModel, snackbar: SnackbarHostState) {
+    LaunchedEffect(Unit) {
+        vm.messages.collect { m ->
+            when (m) {
+                is MainViewModel.UiMessage.Completed -> {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showSnackbar(tr(R.string.x_completed, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
+                    if (r == SnackbarResult.ActionPerformed) vm.undo(m.undo)
+                }
+                is MainViewModel.UiMessage.Deleted -> {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showSnackbar(tr(R.string.x_deleted, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
+                    if (r == SnackbarResult.ActionPerformed) vm.restore(m.rows)
+                }
+                is MainViewModel.UiMessage.Error -> snackbar.showSnackbar(m.text)
+            }
+        }
+    }
+}
+
+/** Sections de tâches, communes aux vues et à la recherche. */
+@Composable
+internal fun TaskSections(
+    sections: List<app.myown.taches.data.Section>, all: List<TaskRow>, lists: List<app.myown.taches.data.TaskList>, showList: Boolean, modifier: Modifier = Modifier,
+    onOpen: (TaskRow) -> Unit, onToggle: (TaskRow) -> Unit, onDelete: (TaskRow) -> Unit, onTag: (String) -> Unit,
+) {
+    val byUid = remember(all) { all.associateBy { it.uid } }
+    val children = remember(all) { all.filter { it.parentUid != null }.groupBy { it.parentUid!! } }
+    val listsByUrl = remember(lists) { lists.associateBy { it.url } }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        sections.forEach { section ->
+            val header = when (section.kind) {
+                SectionKind.DAY -> section.day?.let { Dates.relativeDay(it) + if (it.toEpochDay() - LocalDate.now().toEpochDay() >= 2) "" else " · " + Dates.short(it) }
+                else -> section.titleRes?.let { tr(it, section.tasks.size) } ?: section.title.ifEmpty { null }
+            }
+            if (header != null) {
+                item(key = "h-" + section.kind + section.day + section.listUrl) {
+                    SectionTitle(header, section.kind, section.tasks.size, Modifier.animateItem())
+                }
+            }
+            items(section.tasks, key = { section.kind.name + (section.day ?: "") + it.href }) { row ->
+                val kids = children[row.uid]
+                TaskItem(
+                    row = row,
+                    list = listsByUrl[row.listUrl],
+                    showList = showList,
+                    depth = if (section.kind == SectionKind.LIST || section.kind == SectionKind.NODATE) TaskViews.depth(row, byUid) else 0,
+                    subtaskCount = kids?.let { k -> k.count { it.completed } to k.size },
+                    onToggle = { onToggle(row) },
+                    onOpen = { onOpen(row) },
+                    onDelete = { onDelete(row) },
+                    onTag = onTag,
+                )
+            }
+        }
+    }
 }
 
 @Composable

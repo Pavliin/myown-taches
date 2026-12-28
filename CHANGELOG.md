@@ -5,18 +5,20 @@ La section « Non publié » sert de notes de version : `scripts/release.sh` la 
 
 ## [Non publié]
 
-- Partager une page ou un texte vers Tâches ouvre la saisie, déjà remplie.
-- Raccourci « Nouvelle tâche » sur l'icône et dans les réglages rapides.
-- Rappels : boutons « Dans 1 heure » et « Demain 9 h ». Ils sonnent aussi pour une tâche créée hors ligne.
-- « Annuler » marche aussi après l'envoi au serveur, sous-tâches comprises.
+- Widget : tâches du jour et des 3 jours suivants, à cocher depuis l'accueil.
+- Recherche dans les titres, notes et étiquettes. Toucher une étiquette montre ses tâches.
+- Partager une page ou un texte vers Tâches ; raccourci et tuile « Nouvelle tâche ».
+- Rappels : « Dans 1 heure » et « Demain 9 h ». Ils sonnent aussi hors ligne.
+- « Annuler » marche aussi après l'envoi, sous-tâches comprises.
 - Lecteur d'écran : terminer et supprimer sans glisser.
 
 <!-- en -->
 
-- Sharing a page or text to Tasks opens quick add, already filled in.
-- "New task" shortcut on the icon and in quick settings.
-- Reminders: "In 1 hour" and "Tomorrow 9 AM" buttons. They also ring for a task created offline.
-- "Cancel" also works after changes were sent, subtasks included.
+- Widget: today's tasks and the next 3 days, to tick from the home screen.
+- Search in titles, notes and tags. Touch a tag to see its tasks.
+- Share a page or text to Tasks; "New task" shortcut and tile.
+- Reminders: "In 1 hour" and "Tomorrow 9 AM". They also ring offline.
+- "Cancel" also works after sending, subtasks included.
 - Screen reader: complete and delete without swiping.
 
 ## [0.2.0] - 2026-12-18

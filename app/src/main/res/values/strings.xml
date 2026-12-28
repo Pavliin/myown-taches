@@ -106,4 +106,14 @@
     <string name="list_x">List: %1$s</string>
     <string name="complete">Complete</string>
     <string name="reopen">Reopen</string>
+    <string name="widget_description">Today\'s tasks and the next 3 days, to tick from the home screen</string>
+    <string name="nothing_in_3_days">Nothing in the next 3 days</string>
+    <string name="x_selected">%1$s, selected</string>
+    <string name="complete_x">Complete %1$s</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Search tasks</string>
+    <string name="no_result">No result</string>
+    <string name="clear">Clear</string>
+    <string name="back">Back</string>
+    <string name="show_tag_x">Show tag %1$s</string>
 </resources>
