@@ -47,6 +47,22 @@ android {
 }
 // Les tests tournent sur la version de débogage ; la version publiée est vérifiée par sa construction.
 androidComponents { beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false } }
+
+// L'Android simulé des tests passe par Gradle (nouvel essai et cache) : Robolectric le téléchargerait
+// lui-même pendant les tests, et la moindre coupure les ferait échouer.
+// Deux versions : celle des tests (sdk = 28) et celle dont Robolectric se sert pour lire les ressources.
+val robolectricVersions = listOf("9-robolectric-4913185-2-i7", "15-robolectric-12650502-i7")
+val robolectricJars by tasks.registering(Sync::class) {
+    robolectricVersions.forEach { v ->
+        from(configurations.detachedConfiguration(dependencies.create("org.robolectric:android-all-instrumented:$v")).apply { isTransitive = false })
+    }
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+}
 kotlin { jvmToolchain(17) }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
