@@ -1,6 +1,7 @@
 package app.myown.taches
 
 import app.myown.taches.data.SectionKind
+import app.myown.taches.data.TaskList
 import app.myown.taches.data.TaskRow
 import app.myown.taches.data.TaskViews
 import org.junit.Assert.assertEquals
@@ -11,10 +12,18 @@ class TaskViewsTest {
     private val today = LocalDate.of(2026, 12, 16)
     private val t = today.toEpochDay()
 
-    private fun row(name: String, start: Long? = null, due: Long? = null, done: Boolean = false) = TaskRow(
-        href = name, listUrl = "l", uid = name, etag = null, ics = "", baseIcs = null, summary = name, description = null,
-        startDay = start, startMinute = null, dueDay = due, dueMinute = null, completed = done, completedAt = null,
-        priority = 0, parentUid = null, categories = "", recurring = false, hasAlarm = false, created = null, pending = 0,
+    private fun row(
+        name: String,
+        listUrl: String = "l",
+        start: Long? = null,
+        due: Long? = null,
+        done: Boolean = false,
+        completedAt: Long? = null,
+        parentUid: String? = null
+    ) = TaskRow(
+        href = name, listUrl = listUrl, uid = name, etag = null, ics = "", baseIcs = null, summary = name, description = null,
+        startDay = start, startMinute = null, dueDay = due, dueMinute = null, completed = done, completedAt = completedAt,
+        priority = 0, parentUid = parentUid, categories = "", recurring = false, hasAlarm = false, created = null, pending = 0,
     )
 
     @Test fun dateVersusDeadline() {
@@ -43,5 +52,114 @@ class TaskViewsTest {
         val rows = listOf(row("d", due = t + 3), row("a", start = t + 1, due = t + 1))
         val s = TaskViews.upcoming(rows, today)
         assertEquals(listOf(today.plusDays(1), today.plusDays(3)), s.map { it.day })
+    }
+
+    @Test fun listFiltersAndNests() {
+        val rows = listOf(
+            row("parent", parentUid = null),
+            row("child", parentUid = "parent"),
+            row("done", done = true, completedAt = 100L),
+            row("other-list", listUrl = "other")
+        )
+
+        val sections = TaskViews.list(rows, "l", showDone = true)
+        assertEquals(2, sections.size)
+        assertEquals(SectionKind.LIST, sections[0].kind)
+        assertEquals(listOf("parent", "child"), sections[0].tasks.map { it.summary })
+        assertEquals(SectionKind.DONE, sections[1].kind)
+        assertEquals(listOf("done"), sections[1].tasks.map { it.summary })
+
+        val noDone = TaskViews.list(rows, "l", showDone = false)
+        assertEquals(1, noDone.size)
+        assertEquals(SectionKind.LIST, noDone[0].kind)
+    }
+
+    @Test fun allByListGroupsByVisibleLists() {
+        val lists = listOf(
+            TaskList(url = "l1", name = "List 1", color = null, writable = true, shared = false, owner = null, syncToken = null, position = 0, visible = true),
+            TaskList(url = "l2", name = "List 2", color = null, writable = true, shared = false, owner = null, syncToken = null, position = 1, visible = false),
+            TaskList(url = "l3", name = "List 3", color = null, writable = true, shared = false, owner = null, syncToken = null, position = 2, visible = true)
+        )
+        val rows = listOf(
+            row("t1", listUrl = "l1"),
+            row("t2", listUrl = "l2"),
+            row("t3", listUrl = "l3"),
+            row("t4", listUrl = "l1", done = true)
+        )
+
+        val sections = TaskViews.allByList(rows, lists)
+        assertEquals(2, sections.size)
+        assertEquals("List 1", sections[0].title)
+        assertEquals(listOf("t1"), sections[0].tasks.map { it.summary })
+        assertEquals("List 3", sections[1].title)
+        assertEquals(listOf("t3"), sections[1].tasks.map { it.summary })
+    }
+
+    @Test fun noDateFiltersCorrectly() {
+        val rows = listOf(
+            row("no-date", start = null, due = null),
+            row("with-date", start = t),
+            row("done-no-date", start = null, due = null, done = true)
+        )
+        val sections = TaskViews.noDate(rows)
+        assertEquals(1, sections.size)
+        assertEquals(SectionKind.NODATE, sections[0].kind)
+        assertEquals(listOf("no-date"), sections[0].tasks.map { it.summary })
+    }
+
+    @Test fun doneFiltersAndLimits() {
+        val rows = listOf(
+            row("done1", done = true, completedAt = 100L),
+            row("done2", done = true, completedAt = 200L),
+            row("open", done = false)
+        )
+        val sections = TaskViews.done(rows)
+        assertEquals(1, sections.size)
+        assertEquals(SectionKind.DONE, sections[0].kind)
+        assertEquals(listOf("done2", "done1"), sections[0].tasks.map { it.summary })
+
+        val many = (1..301).map { row("d$it", done = true, completedAt = it.toLong()) }
+        assertEquals(300, TaskViews.done(many)[0].tasks.size)
+    }
+
+    @Test fun nestOrdersChildrenAfterParents() {
+        val rows = listOf(
+            row("child2", parentUid = "parent2"),
+            row("parent1", parentUid = null),
+            row("parent2", parentUid = null),
+            row("child1", parentUid = "parent1"),
+            row("orphan", parentUid = "unknown")
+        )
+        val nested = TaskViews.nest(rows)
+        assertEquals(listOf("parent1", "child1", "parent2", "child2", "orphan"), nested.map { it.summary })
+    }
+
+    @Test fun depthCalculatesCorrectly() {
+        val rows = listOf(
+            row("root", parentUid = null),
+            row("child", parentUid = "root"),
+            row("grandchild", parentUid = "child"),
+            row("orphan", parentUid = "unknown")
+        )
+        val byUid = rows.associateBy { it.uid }
+
+        assertEquals(0, TaskViews.depth(byUid["root"]!!, byUid))
+        assertEquals(1, TaskViews.depth(byUid["child"]!!, byUid))
+        assertEquals(2, TaskViews.depth(byUid["grandchild"]!!, byUid))
+        assertEquals(0, TaskViews.depth(byUid["orphan"]!!, byUid))
+    }
+
+    @Test fun countsCalculatesCorrectly() {
+        val rows = listOf(
+            row("today1", listUrl = "l1", start = t, due = t),
+            row("today2", listUrl = "l1", start = t, due = t),
+            row("list1", listUrl = "l1"),
+            row("list2", listUrl = "l2"),
+            row("done", listUrl = "l1", done = true)
+        )
+        val counts = TaskViews.counts(rows, today, horizon = 14)
+        assertEquals(2, counts["today"])
+        assertEquals(3, counts["l1"])
+        assertEquals(1, counts["l2"])
     }
 }
