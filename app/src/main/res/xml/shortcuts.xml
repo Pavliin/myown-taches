@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_task"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/new_task">
+        <intent
+            android:action="app.myown.taches.action.NEW_TASK"
+            android:targetPackage="app.myown.taches"
+            android:targetClass="app.myown.taches.ui.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -17,7 +17,6 @@ import app.myown.core.android.util.ReminderHost
 import app.myown.core.android.util.Reminders
 import app.myown.taches.data.TaskDb
 import app.myown.taches.data.TaskRepository
-import app.myown.taches.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,18 +46,26 @@ class TachesApp : Application(), ReminderHost {
 
     override fun rescheduleReminders() { scope.launch { repository.scheduleReminders() } }
     override val notificationIcon: Int get() = R.drawable.ic_notification
-    override fun launchIntent(context: Context, deepLink: String?): Intent =
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TASK, deepLink)
+    override fun launchIntent(context: Context, deepLink: String?): Intent = Launch.open(context, deepLink)
 
+    /** Appelé quand un rappel s'affiche. Android montre trois boutons au plus. */
     override fun reminderActions(context: Context, id: String, deepLink: String?): List<NotificationCompat.Action> {
         val href = deepLink ?: return emptyList()
-        val i = Intent(context, ReminderActionReceiver::class.java)
-            .setAction(ReminderActionReceiver.ACTION_DONE)
-            .setData(Uri.parse("myown-reminder-done://$id"))
-            .putExtra(ReminderActionReceiver.EXTRA_HREF, href)
-            .putExtra(ReminderActionReceiver.EXTRA_ID, id)
-        val pi = PendingIntent.getBroadcast(context, id.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return listOf(NotificationCompat.Action.Builder(0, tr(R.string.done), pi).build())
+        repository.snoozes.shown(id)
+        fun button(action: String, label: Int): NotificationCompat.Action {
+            val i = Intent(context, ReminderActionReceiver::class.java)
+                .setAction(action)
+                .setData(Uri.fromParts("myown-reminder-done", id, null))
+                .putExtra(ReminderActionReceiver.EXTRA_HREF, href)
+                .putExtra(ReminderActionReceiver.EXTRA_ID, id)
+            val pi = PendingIntent.getBroadcast(context, id.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            return NotificationCompat.Action.Builder(0, tr(label), pi).build()
+        }
+        return listOf(
+            button(ReminderActionReceiver.ACTION_DONE, R.string.done),
+            button(ReminderActionReceiver.ACTION_HOUR, R.string.in_1_hour),
+            button(ReminderActionReceiver.ACTION_TOMORROW, R.string.tomorrow_9am),
+        )
     }
 }
 
