@@ -43,7 +43,9 @@ Pré-requis : JDK 17 et SDK Android (plateforme 36). Créer `local.properties` a
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-L'APK de release est pour l'instant signé avec la clé de débogage : il s'installe tel quel, mais une vraie clé de publication sera nécessaire avant toute diffusion (et pour mettre à jour sans désinstaller une fois la clé changée).
+Construit ainsi, sans clé de publication, l'APK est signé avec la clé de débogage : il s'installe tel quel, pour essayer.
+
+Pour une version publiée, l'étiquette (`vX.Y.Z`) déclenche le workflow de release, qui construit un APK et un AAB signés avec la clé de publication (secrets `MYOWN_KEYSTORE_BASE64`, `MYOWN_KEYSTORE_PASSWORD`, `MYOWN_KEY_ALIAS`, `MYOWN_KEY_PASSWORD`) et s'arrête si la clé manque. L'APK et son empreinte sont publiés dans la GitHub Release ; l'AAB, pour Google Play, est conservé 90 jours en artefact du workflow.
 
 ## Connexion
 
