@@ -1,0 +1,6 @@
+- Widget: today's tasks and the next 3 days, to tick from the home screen.
+- Search in titles, notes and tags. Touch a tag to see its tasks.
+- Share a page or text to Tasks; "New task" shortcut and tile.
+- Reminders: "In 1 hour" and "Tomorrow 9 AM". They also ring offline.
+- "Cancel" also works after sending, subtasks included.
+- Screen reader: complete and delete without swiping.

@@ -1,0 +1,6 @@
+- Widget : tâches du jour et des 3 jours suivants, à cocher depuis l'accueil.
+- Recherche dans les titres, notes et étiquettes. Toucher une étiquette montre ses tâches.
+- Partager une page ou un texte vers Tâches ; raccourci et tuile « Nouvelle tâche ».
+- Rappels : « Dans 1 heure » et « Demain 9 h ». Ils sonnent aussi hors ligne.
+- « Annuler » marche aussi après l'envoi, sous-tâches comprises.
+- Lecteur d'écran : terminer et supprimer sans glisser.
