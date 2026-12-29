@@ -13,6 +13,7 @@ sealed class View {
     data object NoDate : View()
     data object Done : View()
     data class List(val url: String) : View()
+    data class Tag(val name: String) : View()
 }
 
 enum class SectionKind { OVERDUE, TODAY, DEADLINES, DAY, LIST, NODATE, DONE }
@@ -89,6 +90,33 @@ object TaskViews {
         return listOfNotNull(overdue.takeIf { it.isNotEmpty() }?.let { Section(SectionKind.OVERDUE, "", it.sortedWith(byUrgency), titleRes = R.string.overdue) }) + sections
     }
 
+    /** Les [days] jours après aujourd'hui, « Demain » en premier : ni les retards, ni le jour même. */
+    fun nextDays(all: kotlin.collections.List<TaskRow>, today: LocalDate, days: Int = 3): kotlin.collections.List<Section> =
+        upcoming(all, today, days).filter { it.day != null && it.day > today }
+
+    /** Les tâches ouvertes d'une étiquette, liste par liste, listes masquées comprises. */
+    fun tag(all: kotlin.collections.List<TaskRow>, lists: kotlin.collections.List<TaskList>, tag: String): kotlin.collections.List<Section> {
+        val key = tag.folded()
+        return byList(all.filter { r -> !r.completed && r.tags.any { it.folded() == key } }.sortedWith(byDate), lists)
+    }
+
+    /**
+     * Les tâches dont le titre, les notes ou les étiquettes contiennent tous les mots de [query], sans
+     * tenir compte des accents ni des majuscules. Liste par liste, les terminées à la fin.
+     */
+    fun search(all: kotlin.collections.List<TaskRow>, lists: kotlin.collections.List<TaskList>, query: String): kotlin.collections.List<Section> {
+        val words = query.folded().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val found = all.filter { r ->
+            val text = (listOfNotNull(r.summary, r.description) + r.tags).joinToString("\n").folded()
+            words.all { it in text }
+        }
+        return byList(found.sortedWith(compareBy<TaskRow> { it.completed }.then(byDate)), lists)
+    }
+
+    private fun byList(rows: kotlin.collections.List<TaskRow>, lists: kotlin.collections.List<TaskList>) =
+        rows.groupBy { it.listUrl }.let { g -> lists.mapNotNull { l -> g[l.url]?.let { Section(SectionKind.LIST, l.name, it, listUrl = l.url) } } }
+
     /** Une liste : tâches ouvertes (parents puis sous-tâches), puis terminées. */
     fun list(all: kotlin.collections.List<TaskRow>, listUrl: String, showDone: Boolean): kotlin.collections.List<Section> {
         val mine = all.filter { it.listUrl == listUrl }
@@ -145,3 +173,8 @@ object TaskViews {
         return m
     }
 }
+
+private val ACCENTS = Regex("\\p{Mn}+")
+
+/** Sans accents ni majuscules, pour comparer. */
+internal fun String.folded(): String = java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD).replace(ACCENTS, "")

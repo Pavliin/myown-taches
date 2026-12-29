@@ -17,10 +17,12 @@ import app.myown.core.android.util.ReminderHost
 import app.myown.core.android.util.Reminders
 import app.myown.taches.data.TaskDb
 import app.myown.taches.data.TaskRepository
+import app.myown.taches.widget.TasksWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class TachesApp : Application(), ReminderHost {
@@ -42,6 +44,8 @@ class TachesApp : Application(), ReminderHost {
             }
         })
         if (store.current.value != null) repository.schedulePeriodic()
+        // L'horizon des échéances change ce que montre le widget.
+        scope.launch { prefs.horizon.drop(1).collect { TasksWidget.refresh(this@TachesApp) } }
     }
 
     override fun rescheduleReminders() { scope.launch { repository.scheduleReminders() } }

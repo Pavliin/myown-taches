@@ -107,6 +107,7 @@ fun TaskItem(
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
+    onTag: (String) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
@@ -120,10 +121,10 @@ fun TaskItem(
     val writable = list?.writable != false
     val title = row.summary.ifEmpty { tr(R.string.untitled) }
     // Les gestes de glissement n'existent pas avec un lecteur d'écran : les mêmes actions passent par son menu.
-    val actions = if (!writable) emptyList() else listOf(
+    val actions = (if (!writable) emptyList() else listOf(
         CustomAccessibilityAction(tr(if (row.completed) R.string.reopen else R.string.complete)) { onToggle(); true },
         CustomAccessibilityAction(tr(R.string.delete)) { onDelete(); true },
-    )
+    )) + row.tags.map { tag -> CustomAccessibilityAction(tr(R.string.show_tag_x, tag)) { onTag(tag); true } }
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = writable,
@@ -192,7 +193,8 @@ fun TaskItem(
                     row.tags.forEach { tag ->
                         Text(
                             tag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 6.dp, vertical = 1.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+                                .clickable(onClickLabel = tr(R.string.show_tag_x, tag)) { onTag(tag) }.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
                 }

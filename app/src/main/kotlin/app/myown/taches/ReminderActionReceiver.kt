@@ -21,7 +21,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_HOUR -> app.repository.snooze(id, href, SnoozeDelay.HOUR)
                     ACTION_TOMORROW -> app.repository.snooze(id, href, SnoozeDelay.TOMORROW)
-                    else -> app.repository.completeFromReminder(href)
+                    else -> app.repository.complete(href)
                 }
             } finally { done.finish() }
         }

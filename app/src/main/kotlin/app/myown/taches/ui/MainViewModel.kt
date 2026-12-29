@@ -53,6 +53,7 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
             View.NoDate -> TaskViews.noDate(visible)
             View.Done -> TaskViews.done(visible)
             is View.List -> TaskViews.list(all, v.url, showDone)
+            is View.Tag -> TaskViews.tag(all, ls, v.name)
         }
         Screen(sections, TaskViews.counts(visible, day, horizon), loaded = ls.isNotEmpty() || all.isNotEmpty())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Screen(emptyList(), emptyMap(), false))
@@ -62,6 +63,16 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
         data class Deleted(val title: String, val rows: List<TaskRow>) : UiMessage()
         data class Error(val text: String) : UiMessage()
     }
+
+    private var beforeTag: View = View.Today
+
+    /** Affiche les tâches d'une étiquette ; [leaveTag] revient à la vue d'avant. */
+    fun openTag(tag: String) {
+        if (view.value !is View.Tag) beforeTag = view.value
+        view.value = View.Tag(tag)
+    }
+
+    fun leaveTag() { view.value = beforeTag }
 
     fun refreshDay() { today.value = LocalDate.now() }
 

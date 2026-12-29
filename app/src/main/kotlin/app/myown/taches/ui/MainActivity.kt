@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,6 +110,7 @@ private fun AppNav(app: TachesApp, pending: androidx.compose.runtime.MutableStat
                 vm,
                 onOpen = { href, list -> openEditor(href, list, null) },
                 onQuickAdd = { quickAdd = QuickDraft() },
+                onSearch = { nav.navigate("search") },
                 onSettings = { nav.navigate("settings") },
             )
         }
@@ -130,6 +132,17 @@ private fun AppNav(app: TachesApp, pending: androidx.compose.runtime.MutableStat
                 initialNotes = e.arguments?.getString("notes").orEmpty(),
                 onClose = { nav.popBackStack() },
                 onOpenTask = { nav.navigate("edit?href=${enc(it)}") },
+            )
+        }
+        composable("search") {
+            val tasks by vm.tasks.collectAsState()
+            val lists by vm.lists.collectAsState()
+            val snackbar = remember { SnackbarHostState() }
+            TaskMessages(vm, snackbar)
+            SearchScreen(
+                tasks, lists, onBack = { nav.popBackStack() }, onOpen = { openEditor(it.href, it.listUrl, null) },
+                onToggle = { vm.toggle(it) }, onDelete = { vm.delete(it) },
+                onTag = { vm.openTag(it); nav.popBackStack("main", inclusive = false) }, snackbar = snackbar,
             )
         }
         composable("settings") {

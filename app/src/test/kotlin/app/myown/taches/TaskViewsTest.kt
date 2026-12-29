@@ -19,11 +19,13 @@ class TaskViewsTest {
         due: Long? = null,
         done: Boolean = false,
         completedAt: Long? = null,
-        parentUid: String? = null
+        parentUid: String? = null,
+        notes: String? = null,
+        tags: List<String> = emptyList(),
     ) = TaskRow(
-        href = name, listUrl = listUrl, uid = name, etag = null, ics = "", baseIcs = null, summary = name, description = null,
+        href = name, listUrl = listUrl, uid = name, etag = null, ics = "", baseIcs = null, summary = name, description = notes,
         startDay = start, startMinute = null, dueDay = due, dueMinute = null, completed = done, completedAt = completedAt,
-        priority = 0, parentUid = parentUid, categories = "", recurring = false, hasAlarm = false, created = null, pending = 0,
+        priority = 0, parentUid = parentUid, categories = tags.joinToString("\u001F"), recurring = false, hasAlarm = false, created = null, pending = 0,
     )
 
     @Test fun dateVersusDeadline() {
@@ -161,5 +163,50 @@ class TaskViewsTest {
         assertEquals(2, counts["today"])
         assertEquals(3, counts["l1"])
         assertEquals(1, counts["l2"])
+    }
+
+    // ------------------------------------------------------------ Onglet « À venir » du widget (TAC-08)
+
+    @Test fun nextDaysStartsTomorrowAndStopsAfterThreeDays() {
+        val rows = listOf(
+            row("en-retard", due = t - 1), row("aujourdhui", start = t, due = t), row("datee-hier", start = t - 1, due = t - 1),
+            row("j3", due = t + 3), row("demain", start = t + 1, due = t + 1), row("j4", due = t + 4),
+            row("periode", start = t - 2, due = t + 2), row("faite", due = t + 1, done = true), row("sans-date"),
+        )
+        val s = TaskViews.nextDays(rows, today)
+        assertEquals(listOf(1L, 2L, 3L), s.map { it.day!!.toEpochDay() - t })
+        assertEquals(listOf("demain", "periode", "j3"), s.flatMap { it.tasks }.map { it.summary })
+    }
+
+    @Test fun nextDaysSkipsEmptyDays() {
+        assertEquals(listOf(today.plusDays(3)), TaskViews.nextDays(listOf(row("a", due = t + 3)), today).map { it.day })
+        assertEquals(emptyList<LocalDate?>(), TaskViews.nextDays(listOf(row("a", due = t)), today).map { it.day })
+    }
+
+    // ------------------------------------------------------------ Recherche et étiquettes (TAC-09, TAC-10)
+
+    private val lists = listOf("maison", "travail").mapIndexed { i, u -> TaskList(u, u.replaceFirstChar { it.uppercase() }, null, true, false, null, null, i, visible = i == 0) }
+
+    @Test fun searchLooksInTitleNotesAndTagsWithoutAccents() {
+        val rows = listOf(
+            row("Préparer la fête", "maison"), row("Appeler Zoé", "travail", notes = "Pour la FÊTE de vendredi"),
+            row("Ballons", "maison", done = true, tags = listOf("fête")), row("Autre", "maison"),
+        )
+        val s = TaskViews.search(rows, lists, " fete ")
+        assertEquals(listOf("Maison", "Travail"), s.map { it.title })
+        // Les terminées sont trouvées aussi, après les autres.
+        assertEquals(listOf("Préparer la fête", "Ballons"), s[0].tasks.map { it.summary })
+        assertEquals(listOf("Appeler Zoé"), s[1].tasks.map { it.summary })
+        assertEquals(1, TaskViews.search(rows, lists, "vend zoe").sumOf { it.tasks.size })
+        assertEquals(0, TaskViews.search(rows, lists, "  ").size)
+        assertEquals(0, TaskViews.search(rows, lists, "zzz").size)
+    }
+
+    @Test fun tagShowsAllItsOpenTasks() {
+        val rows = listOf(
+            row("a", "maison", tags = listOf("Courses", "urgent")), row("b", "travail", tags = listOf("courses")),
+            row("c", "maison", tags = listOf("Courses"), done = true), row("d", "maison", tags = listOf("Courses longues")),
+        )
+        assertEquals(listOf("a", "b"), TaskViews.tag(rows, lists, "Courses").flatMap { it.tasks }.map { it.summary })
     }
 }
