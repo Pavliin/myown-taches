@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.myown.core.android.auth.describe
 import app.myown.core.ical.ICalDate
 import app.myown.core.ical.categories
+import app.myown.core.ical.description
 import app.myown.core.ical.dtStart
 import app.myown.core.ical.due
 import app.myown.core.ical.parentUid
@@ -58,7 +59,7 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
 
     sealed class UiMessage {
         data class Completed(val title: String, val undo: TaskRepository.Undo) : UiMessage()
-        data class Deleted(val title: String, val row: TaskRow) : UiMessage()
+        data class Deleted(val title: String, val rows: List<TaskRow>) : UiMessage()
         data class Error(val text: String) : UiMessage()
     }
 
@@ -74,11 +75,10 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
     fun undo(u: TaskRepository.Undo) = viewModelScope.launch { repo.undo(u) }
 
     fun delete(row: TaskRow) = viewModelScope.launch {
-        repo.delete(row)
-        messages.tryEmit(UiMessage.Deleted(row.summary, row))
+        messages.tryEmit(UiMessage.Deleted(row.summary, repo.delete(row)))
     }
 
-    fun restore(row: TaskRow) = viewModelScope.launch { repo.restore(row) }
+    fun restore(rows: List<TaskRow>) = viewModelScope.launch { repo.restore(rows) }
 
     /** Liste où créer une nouvelle tâche selon la vue courante. */
     fun targetList(): String? {
@@ -89,11 +89,12 @@ class MainViewModel(private val app: TachesApp) : ViewModel() {
     }
 
     /** Création depuis la saisie rapide. Depuis « Aujourd'hui », une tâche sans date est datée du jour. */
-    fun quickAdd(text: String, listUrl: String, parsed: QuickAdd.Result, parentUid: String? = null) = viewModelScope.launch {
+    fun quickAdd(listUrl: String, parsed: QuickAdd.Result, notes: String = "", parentUid: String? = null) = viewModelScope.launch {
         if (parsed.title.isBlank()) return@launch
         val date = parsed.date ?: if (view.value == View.Today && parentUid == null) LocalDate.now() else null
         repo.save(null, listUrl) { t ->
             t.summary = parsed.title
+            if (notes.isNotEmpty()) t.description = notes
             if (date != null) {
                 val d: ICalDate = parsed.time?.let { ICalDate.zoned(LocalDateTime.of(date, it), ZoneId.systemDefault()) } ?: ICalDate.Day(date)
                 if (parsed.kind == QuickAdd.Kind.DATE) t.dtStart = d

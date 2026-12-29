@@ -38,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -50,6 +51,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
 
     private val dao = db.dao()
     private val mutex = Mutex()
+    val snoozes = Snoozes(context)
 
     sealed class SyncState {
         data object Idle : SyncState()
@@ -80,14 +82,20 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
             val href = listUrl + existing.uid + ".ics"
             val row = TaskRow.from(href, listUrl, null, ics, null, Pending.UPSERT) ?: return null
             dao.upsert(row)
-            requestSync()
+            changedLocally()
             return row
         }
         val href = existing?.href ?: (listUrl + todo.value("UID") + ".ics")
         val row = TaskRow.from(href, listUrl, existing?.etag, ics, existing?.baseIcs, Pending.UPSERT) ?: return null
         dao.upsert(row)
-        requestSync()
+        changedLocally()
         return row
+    }
+
+    /** Après chaque modification : les rappels suivent tout de suite, même hors ligne, puis l'envoi est demandé. */
+    private suspend fun changedLocally() {
+        scheduleReminders()
+        requestSync()
     }
 
     /**
@@ -113,7 +121,8 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         }
         val updated = TaskRow.from(row.href, row.listUrl, row.etag, cal.serialize(), row.baseIcs, Pending.UPSERT) ?: return null
         dao.upsert(updated)
-        requestSync()
+        if (!row.completed) snoozes.clear(row.href)
+        changedLocally()
         return Undo(row, created?.href)
     }
 
@@ -121,6 +130,11 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
     suspend fun completeFromReminder(href: String) {
         val row = dao.task(href) ?: return
         if (!row.completed) toggle(row)
+    }
+
+    /** Fait revenir un rappel plus tard. La tâche ne change pas, rien ne part au serveur. */
+    suspend fun snooze(reminderId: String, href: String, delay: SnoozeDelay, now: ZonedDateTime = ZonedDateTime.now()) {
+        snoozes.add(reminderId, delay.from(now).toInstant().toEpochMilli(), href)
         scheduleReminders()
     }
 
@@ -130,20 +144,27 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         u.createdHref?.let { h -> dao.task(h)?.let { markDeleted(it) } }
         val cal = ICalParser.parse(u.previous.ics)
         cal.master("VTODO")?.touch()
-        dao.upsert(u.previous.copy(ics = cal.serialize(), pending = Pending.UPSERT))
-        requestSync()
+        // La coche a pu partir au serveur entre-temps : on repart de sa version, sinon la fusion la garderait.
+        val now = dao.task(u.previous.href)
+        dao.upsert(u.previous.copy(ics = cal.serialize(), etag = now?.etag, baseIcs = now?.baseIcs, pending = Pending.UPSERT))
+        changedLocally()
     }
 
-    suspend fun delete(row: TaskRow) {
-        // Les sous-tâches partent avec leur parent, comme sur le web.
-        dao.tasks().filter { it.parentUid == row.uid && it.listUrl == row.listUrl }.forEach { markDeleted(it) }
-        markDeleted(row)
-        requestSync()
+    /** Supprime la tâche et ses sous-tâches, comme sur le web. Renvoie tout ce qui a été retiré, pour [restore]. */
+    suspend fun delete(row: TaskRow): List<TaskRow> {
+        val gone = dao.tasks().filter { it.parentUid == row.uid && it.listUrl == row.listUrl } + row
+        gone.forEach { markDeleted(it) }
+        changedLocally()
+        return gone
     }
 
-    suspend fun restore(row: TaskRow) {
-        dao.upsert(row.copy(pending = Pending.UPSERT))
-        requestSync()
+    /** Annule une suppression, même déjà envoyée au serveur. */
+    suspend fun restore(rows: List<TaskRow>) {
+        rows.forEach { row ->
+            val now = dao.task(row.href)
+            dao.upsert(row.copy(etag = now?.etag, baseIcs = now?.baseIcs, pending = Pending.UPSERT))
+        }
+        changedLocally()
     }
 
     private suspend fun markDeleted(row: TaskRow) {
@@ -162,7 +183,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
     }
 
     suspend fun clearLocal() {
-        dao.clearTasks(); dao.clearLists()
+        dao.clearTasks(); dao.clearLists(); snoozes.clearAll()
         Reminders.replaceAll(context, emptyList())
     }
 
@@ -225,7 +246,7 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
         }
     }
 
-    private suspend fun push(cal: CalDavClient) {
+    internal suspend fun push(cal: CalDavClient) {
         for (row in dao.pending()) {
             try {
                 if (row.pending == Pending.DELETE) {
@@ -265,7 +286,8 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
     /** Programme les rappels (VALARM) des tâches ouvertes. Les jours entiers sonnent à 9 h. */
     suspend fun scheduleReminders() {
         val zone = ZoneId.systemDefault()
-        val list = dao.tasks().filter { !it.completed && it.hasAlarm }.flatMap { row ->
+        val open = dao.tasks().filter { !it.completed }
+        val list = open.filter { it.hasAlarm }.flatMap { row ->
             val t = row.component() ?: return@flatMap emptyList()
             t.alarms.mapIndexedNotNull { i, a ->
                 val at = a.absolute?.epochMillis(zone) ?: run {
@@ -276,7 +298,16 @@ class TaskRepository(private val context: Context, private val db: TaskDb, priva
                 Reminders.Reminder("${row.uid}#$i", at, t.summary ?: tr(R.string.task), tr(R.string.task_reminder), row.href)
             }
         }
-        Reminders.replaceAll(context, list)
+        Reminders.replaceAll(context, list + snoozed(open.associateBy { it.href }))
+    }
+
+    /** Reports à programmer. Ceux dont la tâche est terminée, supprimée ou en retard de plus d'un jour sont oubliés. */
+    private fun snoozed(open: Map<String, TaskRow>): List<Reminders.Reminder> {
+        val now = System.currentTimeMillis()
+        val (keep, drop) = snoozes.all().partition { it.href in open && it.atMillis > now - TimeUnit.DAYS.toMillis(1) }
+        snoozes.remove(drop)
+        // L'heure est passée téléphone éteint : le rappel s'affiche dès que possible.
+        return keep.map { Reminders.Reminder(it.id, maxOf(it.atMillis, now + 5_000), open.getValue(it.href).summary.ifEmpty { tr(R.string.task) }, tr(R.string.task_reminder), it.href) }
     }
 }
 

@@ -35,7 +35,24 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Texte ou lien partagé depuis une autre appli : ouvre la saisie rapide, déjà remplie. -->
+            <intent-filter android:label="@string/new_task">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <service
+            android:name=".NewTaskTile"
+            android:exported="true"
+            android:icon="@drawable/ic_add"
+            android:label="@string/new_task"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".ReminderActionReceiver"
             android:exported="false" />

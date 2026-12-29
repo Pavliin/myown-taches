@@ -100,4 +100,10 @@
     <string name="overdue">Overdue</string>
     <string name="deadlines">Deadlines</string>
     <string name="completed_x">Completed (%1$s)</string>
+    <string name="in_1_hour">In 1 hour</string>
+    <string name="tomorrow_9am">Tomorrow 9 AM</string>
+    <string name="color_x">Color %1$d</string>
+    <string name="list_x">List: %1$s</string>
+    <string name="complete">Complete</string>
+    <string name="reopen">Reopen</string>
 </resources>

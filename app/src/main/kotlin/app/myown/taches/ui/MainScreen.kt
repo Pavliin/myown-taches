@@ -2,7 +2,14 @@ package app.myown.taches.ui
 
 import app.myown.core.android.util.Tr
 import app.myown.core.android.util.tr
+import app.myown.taches.QuickDraft
 import app.myown.taches.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -122,7 +129,7 @@ private fun View.title(lists: List<app.myown.taches.data.TaskList>) = when (this
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text: String?) -> Unit, onSettings: () -> Unit) {
+fun MainScreen(vm: MainViewModel, onOpen: (href: String, listUrl: String) -> Unit, onQuickAdd: () -> Unit, onSettings: () -> Unit) {
     val view by vm.view.collectAsState()
     val lists by vm.lists.collectAsState()
     val screen by vm.screen.collectAsState()
@@ -131,7 +138,6 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var quickAdd by rememberSaveable { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
@@ -146,7 +152,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                 is MainViewModel.UiMessage.Deleted -> {
                     snackbar.currentSnackbarData?.dismiss()
                     val r = snackbar.showSnackbar(tr(R.string.x_deleted, m.title), tr(R.string.cancel), duration = SnackbarDuration.Short)
-                    if (r == SnackbarResult.ActionPerformed) vm.restore(m.row)
+                    if (r == SnackbarResult.ActionPerformed) vm.restore(m.rows)
                 }
                 is MainViewModel.UiMessage.Error -> snackbar.showSnackbar(m.text)
             }
@@ -207,7 +213,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                 }
             },
             floatingActionButton = {
-                if (lists.any { it.writable }) FloatingActionButton(onClick = { quickAdd = true }) { Icon(Icons.Filled.Add, tr(R.string.new_task)) }
+                if (lists.any { it.writable }) FloatingActionButton(onClick = onQuickAdd) { Icon(Icons.Filled.Add, tr(R.string.new_task)) }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { pad ->
@@ -247,7 +253,7 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
                                     depth = if (section.kind == SectionKind.LIST || section.kind == SectionKind.NODATE) TaskViews.depth(row, byUid) else 0,
                                     subtaskCount = kids?.let { k -> k.count { it.completed } to k.size },
                                     onToggle = { vm.toggle(row) },
-                                    onOpen = { onOpen(row.href, row.listUrl, null) },
+                                    onOpen = { onOpen(row.href, row.listUrl) },
                                     onDelete = { vm.delete(row) },
                                 )
                             }
@@ -258,16 +264,6 @@ fun MainScreen(vm: MainViewModel, onOpen: (href: String?, listUrl: String?, text
         }
     }
 
-    if (quickAdd) {
-        QuickAddSheet(
-            lists = lists.filter { it.writable },
-            initialList = vm.targetList(),
-            onDismiss = { quickAdd = false },
-            onAdd = { text, list, parsed -> vm.quickAdd(text, list, parsed) },
-            onDetails = { list, text -> quickAdd = false; onOpen(null, list, text) },
-            onNewList = { n, c, done -> vm.createList(n, c, done) },
-        )
-    }
     if (newList) NewListDialog(onDismiss = { newList = false }, onCreate = { n, c -> vm.createList(n, c) })
 }
 
@@ -293,24 +289,39 @@ private fun SectionTitle(text: String, kind: SectionKind, count: Int, modifier: 
         if (kind == SectionKind.DEADLINES) Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp).padding(end = 2.dp), tint = color)
         if (kind == SectionKind.TODAY) Icon(Icons.Outlined.Event, null, Modifier.size(16.dp).padding(end = 2.dp), tint = color)
         Spacer(Modifier.width(4.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = color)
+        Text(text, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = color)
         Spacer(Modifier.weight(1f))
         Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAddSheet(
     lists: List<app.myown.taches.data.TaskList>,
     initialList: String?,
+    draft: QuickDraft,
     onDismiss: () -> Unit,
-    onAdd: (String, String, QuickAdd.Result) -> Unit,
-    onDetails: (String?, String) -> Unit,
+    onAdd: (listUrl: String, parsed: QuickAdd.Result, notes: String) -> Unit,
+    onDetails: (listUrl: String?, text: String, notes: String) -> Unit,
     onNewList: (name: String, color: String, onCreated: (String) -> Unit) -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var text by rememberSaveable { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        QuickAddForm(lists, initialList, draft, onAdd, onDetails, onNewList)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun QuickAddForm(
+    lists: List<app.myown.taches.data.TaskList>,
+    initialList: String?,
+    draft: QuickDraft,
+    onAdd: (listUrl: String, parsed: QuickAdd.Result, notes: String) -> Unit,
+    onDetails: (listUrl: String?, text: String, notes: String) -> Unit,
+    onNewList: (name: String, color: String, onCreated: (String) -> Unit) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(draft.text) }
     var listUrl by rememberSaveable { mutableStateOf(initialList) }
     var pickList by remember { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
@@ -320,49 +331,54 @@ fun QuickAddSheet(
 
     fun submit() {
         if (text.isBlank() || list == null) return
-        onAdd(text, list.url, parsed)
+        onAdd(list.url, parsed, draft.notes)
         text = ""
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = text,
-                    // Entrée (clavier physique) valide aussi : une tâche tient sur une ligne.
-                    onValueChange = { if (it.contains('\n')) { text = it.replace("\n", " ").trim(); submit() } else text = it },
-                    placeholder = { Text(tr(R.string.e_g_call_paul_tomorrow_2pm)) },
-                    modifier = Modifier.weight(1f).focusRequester(focus),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { submit() }),
-                    maxLines = 3,
-                )
-                Spacer(Modifier.width(8.dp))
-                FilledIconButton(onClick = ::submit, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Outlined.Send, tr(R.string.add)) }
-            }
-            // Aperçu de ce qui a été compris dans la phrase.
-            AnimatedVisibility(parsed.date != null || parsed.rrule != null || parsed.priority > 0 || parsed.tags.isNotEmpty()) {
-                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    parsed.date?.let { d ->
-                        val time = parsed.time?.let { " " + Dates.time(it) } ?: ""
-                        if (parsed.kind == QuickAdd.Kind.DEADLINE) AssistChip({}, { Text(tr(R.string.due_xx, Dates.relativeDay(d).lowercase(), time)) }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) })
-                        else AssistChip({}, { Text(Dates.relativeDay(d) + time) }, leadingIcon = { Icon(Icons.Outlined.Event, null, Modifier.size(16.dp)) })
-                    }
-                    parsed.rrule?.let { AssistChip({}, { Text(RRuleText.describe(it, Tr.french)) }, leadingIcon = { Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp)) }) }
-                    if (parsed.priority > 0) AssistChip({}, { Text(when (parsed.priority) { 1 -> tr(R.string.high); 5 -> tr(R.string.medium); else -> tr(R.string.low) }) }, leadingIcon = { Icon(Icons.Outlined.PriorityHigh, null, Modifier.size(16.dp)) })
-                    parsed.tags.forEach { AssistChip({}, { Text(it) }, leadingIcon = { Icon(Icons.Outlined.Label, null, Modifier.size(16.dp)) }) }
-                }
-            }
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (list != null) AssistChip(onClick = { pickList = true }, label = { Text(list.name) }, leadingIcon = { ColorDot(parseColor(list.color, MaterialTheme.colorScheme.primary)) })
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onDetails(list?.url, text) }) { Text(tr(R.string.more_options)) }
-            }
-            Text(
-                tr(R.string.tips_tomorrow_monday_9am_by_friday_deadl),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = text,
+                // Entrée (clavier physique) valide aussi : une tâche tient sur une ligne.
+                onValueChange = { if (it.contains('\n')) { text = it.replace("\n", " ").trim(); submit() } else text = it },
+                placeholder = { Text(tr(R.string.e_g_call_paul_tomorrow_2pm)) },
+                modifier = Modifier.weight(1f).focusRequester(focus),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
+                maxLines = 3,
             )
+            Spacer(Modifier.width(8.dp))
+            FilledIconButton(onClick = ::submit, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Outlined.Send, tr(R.string.add)) }
         }
+        if (draft.notes.isNotEmpty()) {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Outlined.Notes, tr(R.string.notes), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(draft.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        // Aperçu de ce qui a été compris dans la phrase.
+        AnimatedVisibility(parsed.date != null || parsed.rrule != null || parsed.priority > 0 || parsed.tags.isNotEmpty()) {
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                parsed.date?.let { d ->
+                    val time = parsed.time?.let { " " + Dates.time(it) } ?: ""
+                    if (parsed.kind == QuickAdd.Kind.DEADLINE) AssistChip({}, { Text(tr(R.string.due_xx, Dates.relativeDay(d).lowercase(), time)) }, leadingIcon = { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp)) })
+                    else AssistChip({}, { Text(Dates.relativeDay(d) + time) }, leadingIcon = { Icon(Icons.Outlined.Event, null, Modifier.size(16.dp)) })
+                }
+                parsed.rrule?.let { AssistChip({}, { Text(RRuleText.describe(it, Tr.french)) }, leadingIcon = { Icon(Icons.Outlined.Repeat, null, Modifier.size(16.dp)) }) }
+                if (parsed.priority > 0) AssistChip({}, { Text(when (parsed.priority) { 1 -> tr(R.string.high); 5 -> tr(R.string.medium); else -> tr(R.string.low) }) }, leadingIcon = { Icon(Icons.Outlined.PriorityHigh, null, Modifier.size(16.dp)) })
+                parsed.tags.forEach { AssistChip({}, { Text(it) }, leadingIcon = { Icon(Icons.Outlined.Label, null, Modifier.size(16.dp)) }) }
+            }
+        }
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (list != null) AssistChip(onClick = { pickList = true }, label = { Text(list.name) }, leadingIcon = { ColorDot(parseColor(list.color, MaterialTheme.colorScheme.primary)) })
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { onDetails(list?.url, text, draft.notes) }) { Text(tr(R.string.more_options)) }
+        }
+        Text(
+            tr(R.string.tips_tomorrow_monday_9am_by_friday_deadl),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
     if (pickList) {
@@ -407,7 +423,8 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CalendarPalette.forEach { c ->
                         val selected = c == color
-                        IconButton(onClick = { color = c }, modifier = Modifier.size(36.dp)) {
+                        val name = tr(R.string.color_x, CalendarPalette.indexOf(c) + 1)
+                        IconButton(onClick = { color = c }, modifier = Modifier.size(36.dp).semantics { contentDescription = name; this.selected = selected }) {
                             ColorDot(parseColor(c, MaterialTheme.colorScheme.primary), if (selected) 30.dp else 22.dp)
                         }
                     }

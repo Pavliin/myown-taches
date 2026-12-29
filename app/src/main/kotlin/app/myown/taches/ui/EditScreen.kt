@@ -3,6 +3,8 @@ package app.myown.taches.ui
 import app.myown.core.android.util.Tr
 import app.myown.core.android.util.tr
 import app.myown.taches.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +156,7 @@ private fun draftOf(t: ICalComponent?, row: TaskRow?, defaultList: String?, zone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: String?, initialText: String? = null, onClose: () -> Unit, onOpenTask: (String) -> Unit) {
+fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: String?, initialText: String? = null, initialNotes: String = "", onClose: () -> Unit, onOpenTask: (String) -> Unit) {
     val repo = app.repository
     val zone = remember { ZoneId.systemDefault() }
     val scope = rememberCoroutineScope()
@@ -176,6 +178,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
             initial = Draft(listUrl = initialList, parentUid = parentUid)
             // Venu de la saisie rapide (« Plus d'options ») : on garde ce qui était déjà tapé.
             draft = initialText?.let { draftFromQuickAdd(QuickAdd.parse(it, lang = QuickAdd.Lang.of(Tr.locale)), initial) } ?: initial
+            if (initialNotes.isNotEmpty()) draft = draft.copy(notes = initialNotes)
         }
         loaded = true
     }
@@ -241,7 +244,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
             row?.let { r ->
                 Row(Modifier.padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CheckCircle(r.completed, priorityColor(draft.priority)) {
+                    CheckCircle(r.completed, priorityColor(draft.priority), draft.title) {
                         scope.launch { persist()?.let { repo.toggle(it) }; onClose() }
                     }
                     Text(if (r.completed) tr(R.string.done) else tr(R.string.to_do), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -260,7 +263,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
 
             // Liste
             Box {
-                Field(Icons.Outlined.Label, list?.name ?: tr(R.string.choose_a_list), leading = { ColorDot(parseColor(list?.color, MaterialTheme.colorScheme.primary)) }) { if (!readOnly && row?.parentUid == null) listMenu = true }
+                Field(Icons.Outlined.Label, list?.name ?: tr(R.string.choose_a_list), description = list?.let { tr(R.string.list_x, it.name) }, leading = { ColorDot(parseColor(list?.color, MaterialTheme.colorScheme.primary)) }) { if (!readOnly && row?.parentUid == null) listMenu = true }
                 DropdownMenu(listMenu, { listMenu = false }) {
                     lists.filter { it.writable }.forEach { l ->
                         DropdownMenuItem(text = { Text(l.name) }, leadingIcon = { ColorDot(parseColor(l.color, MaterialTheme.colorScheme.primary)) }, onClick = { draft = draft.copy(listUrl = l.url); listMenu = false })
@@ -388,7 +391,7 @@ fun EditScreen(app: TachesApp, href: String?, initialList: String?, parentUid: S
                 Text(tr(R.string.subtasks), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
                 subtasks.forEach { s ->
                     Row(Modifier.fillMaxWidth().clickable { scope.launch { persist(); onOpenTask(s.href) } }.padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CheckCircle(s.completed, priorityColor(s.priority)) { scope.launch { repo.toggle(s) } }
+                        CheckCircle(s.completed, priorityColor(s.priority), s.summary) { scope.launch { repo.toggle(s) } }
                         Text(s.summary, style = MaterialTheme.typography.bodyLarge, color = if (s.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                     }
                 }
@@ -469,11 +472,11 @@ private fun applyTiming(t: ICalComponent, d: Draft, zone: ZoneId) {
 }
 
 @Composable
-private fun Field(icon: ImageVector, text: String, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+private fun Field(icon: ImageVector, text: String, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, description: String? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leading() } else Icon(icon, null, tint = tint)
         Spacer(Modifier.width(16.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
     }
 }
 

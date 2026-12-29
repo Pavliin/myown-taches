@@ -2,6 +2,8 @@ package app.myown.taches.ui
 
 import app.myown.core.android.util.tr
 import app.myown.taches.R
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,11 +72,11 @@ fun priorityColor(p: Int): Color = when (p) {
 }
 
 @Composable
-fun CheckCircle(checked: Boolean, color: Color, onClick: () -> Unit) {
+fun CheckCircle(checked: Boolean, color: Color, label: String, onClick: () -> Unit) {
     val bg by animateColorAsState(if (checked) color else Color.Transparent, label = "check")
     Box(
         Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick)
-            .semantics { role = Role.Checkbox; stateDescription = if (checked) tr(R.string.done) else tr(R.string.to_do) },
+            .semantics { contentDescription = label; role = Role.Checkbox; stateDescription = if (checked) tr(R.string.done) else tr(R.string.to_do) },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(bg).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
@@ -110,11 +112,18 @@ fun TaskItem(
     val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
         when (v) {
             SwipeToDismissBoxValue.StartToEnd -> { onToggle(); false }
-            SwipeToDismissBoxValue.EndToStart -> { onDelete(); true }
+            // La ligne part avec la tâche ; « rejeté » la garderait cachée après « Annuler ».
+            SwipeToDismissBoxValue.EndToStart -> { onDelete(); false }
             else -> false
         }
     }, positionalThreshold = { it * 0.35f })
     val writable = list?.writable != false
+    val title = row.summary.ifEmpty { tr(R.string.untitled) }
+    // Les gestes de glissement n'existent pas avec un lecteur d'écran : les mêmes actions passent par son menu.
+    val actions = if (!writable) emptyList() else listOf(
+        CustomAccessibilityAction(tr(if (row.completed) R.string.reopen else R.string.complete)) { onToggle(); true },
+        CustomAccessibilityAction(tr(R.string.delete)) { onDelete(); true },
+    )
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = writable,
@@ -132,15 +141,15 @@ fun TaskItem(
         },
     ) {
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen)
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen).semantics { customActions = actions }
                 .padding(start = (4 + depth * 28).dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (depth > 0) Icon(Icons.Outlined.SubdirectoryArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
-            CheckCircle(row.completed, priorityColor(row.priority), onClick = { if (writable) onToggle() })
+            CheckCircle(row.completed, priorityColor(row.priority), title, onClick = { if (writable) onToggle() })
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
-                    row.summary.ifEmpty { tr(R.string.untitled) },
+                    title,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
